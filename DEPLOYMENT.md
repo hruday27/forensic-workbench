@@ -22,7 +22,7 @@ docker compose ps --all
 Invoke-RestMethod 'http://127.0.0.1:5180/api/health'
 ```
 
-Expect `linux` from the first command, **healthy** for PostgreSQL, Neo4j, backend and frontend, and **Exited (0)** for the one-time migration. The health response shows `ok` and `forensic-workbench`. The backend waits for migrations and Neo4j before it starts. [Compose startup order](https://docs.docker.com/compose/how-tos/startup-order/) · [Compose wait option](https://docs.docker.com/reference/cli/docker/compose/up/)
+Expect `linux` from the first command, **healthy** for PostgreSQL, Neo4j, backend and frontend, and **Exited (0)** for `migrate` and `initialize-keys`. The health response shows `ok` and `forensic-workbench`. The backend waits for migrations, the active evidence key, and Neo4j before it starts. [Compose startup order](https://docs.docker.com/compose/how-tos/startup-order/) · [Compose wait option](https://docs.docker.com/reference/cli/docker/compose/up/)
 
 Sign in from the [Docker Dashboard](http://127.0.0.1:5180/dashboard) with a new investigator account. Create a synthetic test case, open **Graph**, and click **Add invoice demo evidence**. Expect **4 artifacts · 3 relationships**. The automated smoke test also checks AES-GCM and SHA-256 verification, restricted original access, masked graph search, PDF export, and the case audit chain. It creates an account and case with synthetic data in the selected deployment.
 
@@ -30,7 +30,7 @@ Sign in from the [Docker Dashboard](http://127.0.0.1:5180/dashboard) with a new 
 py -3.12 scripts\smoke_compose.py
 ```
 
-If `py` is unavailable, the browser check above verifies the main deployment path. If the stack fails to start, collect logs with `docker compose logs --tail 50 postgres neo4j migrate backend frontend`. To use another local web port, edit `FORENSICS_WEB_PORT` in `.env` and use that port in the browser and the smoke script's `--url` argument.
+If `py` is unavailable, the browser check above verifies the main deployment path. If the stack fails to start, collect logs with `docker compose logs --tail 50 postgres neo4j migrate initialize-keys backend frontend`. To use another local web port, edit `FORENSICS_WEB_PORT` in `.env` and use that port in the browser and the smoke script's `--url` argument.
 
 ## Operate the local stack
 
@@ -59,4 +59,4 @@ The **Compose smoke test** workflow builds the stack and tests it on GitHub's Li
 
 ## Verification on the provisioned Windows PC
 
-Compose accepted the configuration and confirmed that only the web port is published on loopback. The declared image tags each have a Linux amd64 image. The production frontend built successfully. The deployment smoke passed through Nginx on Windows using the isolated Workbench API, PostgreSQL, and Neo4j. Starting the Linux containers requires a host with a running Docker engine. The GitHub workflow runs after the repository is published.
+Docker Desktop built and started the Linux containers. The migration and evidence key initializer completed successfully, and only the web port was published on loopback. The deployment smoke passed through the Docker Dashboard with an uploaded invoice sample, a Neo4j graph, protected search, PDF export, and an intact case audit chain. A second key initialization preserved the active key. The GitHub workflow runs after the repository is published.

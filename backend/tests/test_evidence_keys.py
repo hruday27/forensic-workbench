@@ -33,6 +33,17 @@ def protection(client, url, headers):
     return response.json()
 
 
+def test_initialize_bootstraps_a_fresh_key_directory_and_preserves_the_active_key(monkeypatch, tmp_path):
+    monkeypatch.setenv("FORENSICS_EVIDENCE_KEYS_DIR", str(tmp_path))
+    assert main(["initialize"]) == 0
+    first = active_wrapping_key()
+    assert main(["initialize"]) == 0
+    assert active_wrapping_key() == first
+    (tmp_path / ACTIVE_KEY_FILE).unlink()
+    assert main(["initialize"]) == 1
+    assert list(tmp_path.glob("key-*.key")) == [tmp_path / f"{first.id}.key"]
+
+
 def test_rotation_preserves_legacy_and_versioned_originals(client, monkeypatch, stored_upload, tmp_path):
     headers, legacy_url, legacy_id, _ = stored_upload
     with Session(engine_for(database_url())) as session:

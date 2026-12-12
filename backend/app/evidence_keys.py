@@ -83,23 +83,37 @@ def rotate_wrapping_key(directory: Path) -> str:
     return key_id
 
 
+def initialize_wrapping_key(directory: Path) -> str:
+    try:
+        (directory / ACTIVE_KEY_FILE).lstat()
+    except FileNotFoundError:
+        if any(directory.glob("key-*.key")):
+            raise EvidenceKeyUnavailable("The active key marker is missing from an existing key directory.")
+        return rotate_wrapping_key(directory)
+    return active_wrapping_key().id
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Manage local evidence wrapping keys.")
-    parser.add_argument("action", choices=("status", "rotate"))
+    parser.add_argument("action", choices=("status", "initialize", "rotate"))
     args = parser.parse_args(argv)
     try:
         if args.action == "status":
-            print(f"Active evidence wrapping key ID: {active_wrapping_key().id}")
+            key_id = active_wrapping_key().id
         else:
             directory = key_directory()
             if directory is None:
-                raise EvidenceKeyUnavailable("Configure FORENSICS_EVIDENCE_KEYS_DIR before rotating keys.")
-            print(f"Active evidence wrapping key ID: {rotate_wrapping_key(directory)}")
+                raise EvidenceKeyUnavailable("Configure FORENSICS_EVIDENCE_KEYS_DIR to manage keys.")
+            if args.action == "initialize":
+                key_id = initialize_wrapping_key(directory)
+            else:
+                key_id = rotate_wrapping_key(directory)
+        print(f"Active evidence wrapping key ID: {key_id}")
     except EvidenceKeyUnavailable as error:
         print(error, file=stderr)
         return 1
     except OSError:
-        print("Could not rotate the evidence key. Check write access to the key directory.", file=stderr)
+        print("Could not manage the evidence key. Check access to the key directory.", file=stderr)
         return 1
     return 0
 

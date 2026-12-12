@@ -85,7 +85,7 @@ From the project's parent folder on the provisioned Windows machine, run the lau
 powershell.exe -NoProfile -File ".\outputs\Start-LocalWorkbench.ps1" -Evaluate
 ```
 
-Expect **79 passed**, nine trial lines, and the path to `work\local-start\evaluation.json`. The tests and benchmark create synthetic accounts and cases in the isolated test database. The benchmark reuses Neo4j with a test database and case identifier in each graph key.
+Expect the test suite to pass, followed by nine trial lines and the path to `work\local-start\evaluation.json`. The tests and benchmark create synthetic accounts and cases in the isolated test database. The benchmark reuses Neo4j with a test database and case identifier in each graph key.
 
 For a separate backend setup, install `requirements-dev.txt`, configure `FORENSICS_TEST_DATABASE_URL` for a PostgreSQL database whose name begins with `forensic_test_`, and set `FORENSICS_NEO4J_URI` and `FORENSICS_NEO4J_PASSWORD` for the test graph service. Run the script from the backend folder.
 

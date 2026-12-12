@@ -29,7 +29,7 @@ jobs:
       - name: Check migrations and exercise the deployment
         run: |
           docker compose exec -T backend python -m alembic current
-          docker compose exec -T backend python -m app.evidence_keys rotate
+          docker compose exec -T backend python -m app.evidence_keys status
           python3 scripts/smoke_compose.py
       - name: Collect startup logs
         if: failure()

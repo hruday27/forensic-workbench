@@ -8,6 +8,10 @@ x-backend-image: &backend-image
   image: forensic-workbench-backend:dev
   build: ./backend
 
+x-evidence-environment: &evidence-environment
+  FORENSICS_EVIDENCE_KEY: "${FORENSICS_EVIDENCE_KEY:?Set FORENSICS_EVIDENCE_KEY in .env}"
+  FORENSICS_EVIDENCE_KEYS_DIR: /home/app/evidence-keys
+
 services:
   neo4j:
     image: neo4j:5.26.34
@@ -49,18 +53,25 @@ services:
       postgres:
         condition: service_healthy
 
+  initialize-keys:
+    <<: *backend-image
+    environment: *evidence-environment
+    command: ["python", "-m", "app.evidence_keys", "initialize"]
+    volumes:
+      - evidence_keys:/home/app/evidence-keys
+
   backend:
     <<: *backend-image
     environment:
-      <<: *database-environment
+      <<: [*database-environment, *evidence-environment]
       FORENSICS_JWT_SECRET: "${FORENSICS_JWT_SECRET:?Set FORENSICS_JWT_SECRET in .env}"
       FORENSICS_AUDIT_SECRET: "${FORENSICS_AUDIT_SECRET:?Set FORENSICS_AUDIT_SECRET in .env}"
-      FORENSICS_EVIDENCE_KEY: "${FORENSICS_EVIDENCE_KEY:?Set FORENSICS_EVIDENCE_KEY in .env}"
-      FORENSICS_EVIDENCE_KEYS_DIR: /home/app/evidence-keys
       FORENSICS_NEO4J_URI: bolt://neo4j:7687
       FORENSICS_NEO4J_PASSWORD: "${FORENSICS_NEO4J_PASSWORD:?Set FORENSICS_NEO4J_PASSWORD in .env}"
     depends_on:
       migrate:
+        condition: service_completed_successfully
+      initialize-keys:
         condition: service_completed_successfully
       neo4j:
         condition: service_healthy
