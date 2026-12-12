@@ -1,0 +1,770 @@
+{
+  "timestamp": "2026-12-12T07:35:56.559461+00:00",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+  "python": "3.12.14",
+  "independent_trials": 3,
+  "query_repetitions_per_trial": 7,
+  "authorization": {
+    "anonymous_search": {
+      "expected": 401,
+      "actual": 401
+    },
+    "nonmember_search": {
+      "expected": 404,
+      "actual": 404
+    },
+    "nonmember_graph": {
+      "expected": 404,
+      "actual": 404
+    },
+    "nonmember_original": {
+      "expected": 404,
+      "actual": 404
+    },
+    "restricted_original": {
+      "expected": 403,
+      "actual": 403
+    }
+  },
+  "volumes": [
+    {
+      "records": 5,
+      "json_bytes": 1042,
+      "median_ms": {
+        "upload_all": 70.791,
+        "parse_all": 0.448,
+        "seal_all": 0.136,
+        "open_all": 0.031,
+        "build_graph": 41.313,
+        "verify_all": 57.574,
+        "depth0": 17.372,
+        "depth2": 28.781,
+        "traversal": 7.046
+      },
+      "python_peak_traced_bytes": 229910,
+      "trials": [
+        {
+          "records": 5,
+          "expected_edges": 3,
+          "edge_scores": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "depth0_scores": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 3,
+            "precision": 1.0,
+            "recall": 0.25,
+            "f1": 0.4
+          },
+          "filename_scores": {
+            "tp": 3,
+            "fp": 1,
+            "fn": 1,
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75
+          },
+          "depth2_scores": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "selected": 4,
+          "unrelated_returned": 0,
+          "outside_selection": 1,
+          "redacted_fields": 10,
+          "inferred_paths": 2,
+          "timing_ms": {
+            "upload_all": 70.7914,
+            "parse_all": 0.4483,
+            "seal_all": 0.1364,
+            "open_all": 0.03,
+            "build_graph": 41.313,
+            "verify_all": 62.9135,
+            "depth0": [
+              19.4661,
+              16.1038,
+              15.8974,
+              17.3716,
+              17.9223,
+              15.879,
+              14.4263
+            ],
+            "depth2": [
+              28.3755,
+              32.9554,
+              26.959,
+              28.2615,
+              29.5326,
+              28.9494,
+              27.2414
+            ],
+            "traversal": [
+              6.4098,
+              9.1981,
+              6.2652,
+              8.2808,
+              7.4497,
+              7.1117,
+              7.3501
+            ]
+          }
+        },
+        {
+          "records": 5,
+          "expected_edges": 3,
+          "edge_scores": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "depth0_scores": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 3,
+            "precision": 1.0,
+            "recall": 0.25,
+            "f1": 0.4
+          },
+          "filename_scores": {
+            "tp": 3,
+            "fp": 1,
+            "fn": 1,
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75
+          },
+          "depth2_scores": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "selected": 4,
+          "unrelated_returned": 0,
+          "outside_selection": 1,
+          "redacted_fields": 10,
+          "inferred_paths": 2,
+          "timing_ms": {
+            "upload_all": 70.12370000000001,
+            "parse_all": 0.3076,
+            "seal_all": 0.1002,
+            "open_all": 0.0313,
+            "build_graph": 113.9882,
+            "verify_all": 57.5742,
+            "depth0": [
+              18.3727,
+              18.9081,
+              19.9892,
+              16.4407,
+              16.1687,
+              17.901,
+              15.1121
+            ],
+            "depth2": [
+              31.9741,
+              28.3869,
+              29.1467,
+              29.1613,
+              29.1567,
+              29.4403,
+              26.6493
+            ],
+            "traversal": [
+              9.0833,
+              7.0458,
+              6.2588,
+              7.4974,
+              6.7155,
+              7.9972,
+              6.7595
+            ]
+          }
+        },
+        {
+          "records": 5,
+          "expected_edges": 3,
+          "edge_scores": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "depth0_scores": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 3,
+            "precision": 1.0,
+            "recall": 0.25,
+            "f1": 0.4
+          },
+          "filename_scores": {
+            "tp": 3,
+            "fp": 1,
+            "fn": 1,
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75
+          },
+          "depth2_scores": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "selected": 4,
+          "unrelated_returned": 0,
+          "outside_selection": 1,
+          "redacted_fields": 10,
+          "inferred_paths": 2,
+          "timing_ms": {
+            "upload_all": 77.8747,
+            "parse_all": 0.489,
+            "seal_all": 0.1592,
+            "open_all": 0.0554,
+            "build_graph": 40.2506,
+            "verify_all": 56.0634,
+            "depth0": [
+              18.5106,
+              19.4537,
+              21.9589,
+              14.406,
+              17.6989,
+              15.8784,
+              16.1807
+            ],
+            "depth2": [
+              34.2868,
+              28.5299,
+              27.4525,
+              29.2539,
+              28.7808,
+              28.3053,
+              23.9516
+            ],
+            "traversal": [
+              6.7854,
+              7.2876,
+              7.106,
+              6.1637,
+              6.5437,
+              6.4662,
+              6.0749
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "records": 405,
+      "json_bytes": 80178,
+      "median_ms": {
+        "upload_all": 108.971,
+        "parse_all": 8.627,
+        "seal_all": 0.146,
+        "open_all": 0.044,
+        "build_graph": 145.251,
+        "verify_all": 56.173,
+        "depth0": 19.32,
+        "depth2": 32.413,
+        "traversal": 7.385
+      },
+      "python_peak_traced_bytes": 2350918,
+      "trials": [
+        {
+          "records": 405,
+          "expected_edges": 303,
+          "edge_scores": {
+            "tp": 303,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "depth0_scores": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 3,
+            "precision": 1.0,
+            "recall": 0.25,
+            "f1": 0.4
+          },
+          "filename_scores": {
+            "tp": 3,
+            "fp": 1,
+            "fn": 1,
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75
+          },
+          "depth2_scores": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "selected": 4,
+          "unrelated_returned": 0,
+          "outside_selection": 401,
+          "redacted_fields": 10,
+          "inferred_paths": 2,
+          "timing_ms": {
+            "upload_all": 113.95929999999998,
+            "parse_all": 10.9941,
+            "seal_all": 0.0976,
+            "open_all": 0.0361,
+            "build_graph": 414.1454,
+            "verify_all": 58.5333,
+            "depth0": [
+              19.3197,
+              20.2375,
+              18.6276,
+              16.9767,
+              17.2363,
+              16.6188,
+              14.4849
+            ],
+            "depth2": [
+              34.8755,
+              32.0654,
+              33.0416,
+              31.2541,
+              33.2588,
+              27.0063,
+              29.018
+            ],
+            "traversal": [
+              7.3215,
+              7.385,
+              7.223,
+              6.903,
+              8.6912,
+              7.958,
+              6.6853
+            ]
+          }
+        },
+        {
+          "records": 405,
+          "expected_edges": 303,
+          "edge_scores": {
+            "tp": 303,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "depth0_scores": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 3,
+            "precision": 1.0,
+            "recall": 0.25,
+            "f1": 0.4
+          },
+          "filename_scores": {
+            "tp": 3,
+            "fp": 1,
+            "fn": 1,
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75
+          },
+          "depth2_scores": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "selected": 4,
+          "unrelated_returned": 0,
+          "outside_selection": 401,
+          "redacted_fields": 10,
+          "inferred_paths": 2,
+          "timing_ms": {
+            "upload_all": 108.9711,
+            "parse_all": 8.6273,
+            "seal_all": 0.1622,
+            "open_all": 0.0574,
+            "build_graph": 145.2507,
+            "verify_all": 56.1734,
+            "depth0": [
+              24.2589,
+              24.2126,
+              19.9671,
+              21.2832,
+              20.0341,
+              19.0124,
+              19.0797
+            ],
+            "depth2": [
+              39.4504,
+              38.3239,
+              34.5979,
+              39.5021,
+              29.3859,
+              27.5021,
+              28.5335
+            ],
+            "traversal": [
+              10.1744,
+              8.8265,
+              8.578,
+              7.1695,
+              7.6034,
+              6.0087,
+              5.5843
+            ]
+          }
+        },
+        {
+          "records": 405,
+          "expected_edges": 303,
+          "edge_scores": {
+            "tp": 303,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "depth0_scores": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 3,
+            "precision": 1.0,
+            "recall": 0.25,
+            "f1": 0.4
+          },
+          "filename_scores": {
+            "tp": 3,
+            "fp": 1,
+            "fn": 1,
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75
+          },
+          "depth2_scores": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "selected": 4,
+          "unrelated_returned": 0,
+          "outside_selection": 401,
+          "redacted_fields": 10,
+          "inferred_paths": 2,
+          "timing_ms": {
+            "upload_all": 106.525,
+            "parse_all": 7.8117,
+            "seal_all": 0.1457,
+            "open_all": 0.0439,
+            "build_graph": 122.5853,
+            "verify_all": 55.7919,
+            "depth0": [
+              23.0711,
+              25.0322,
+              21.099,
+              20.3536,
+              17.1178,
+              16.5682,
+              14.7528
+            ],
+            "depth2": [
+              41.4522,
+              43.3771,
+              32.7235,
+              32.4133,
+              27.4619,
+              26.5448,
+              25.6119
+            ],
+            "traversal": [
+              11.0282,
+              8.9632,
+              8.2466,
+              8.9398,
+              6.4831,
+              5.9118,
+              5.4423
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "records": 2005,
+      "json_bytes": 400178,
+      "median_ms": {
+        "upload_all": 211.609,
+        "parse_all": 45.645,
+        "seal_all": 0.274,
+        "open_all": 0.114,
+        "build_graph": 589.213,
+        "verify_all": 58.301,
+        "depth0": 21.377,
+        "depth2": 42.517,
+        "traversal": 8.471
+      },
+      "python_peak_traced_bytes": 9205003,
+      "trials": [
+        {
+          "records": 2005,
+          "expected_edges": 1503,
+          "edge_scores": {
+            "tp": 1503,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "depth0_scores": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 3,
+            "precision": 1.0,
+            "recall": 0.25,
+            "f1": 0.4
+          },
+          "filename_scores": {
+            "tp": 3,
+            "fp": 1,
+            "fn": 1,
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75
+          },
+          "depth2_scores": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "selected": 4,
+          "unrelated_returned": 0,
+          "outside_selection": 2001,
+          "redacted_fields": 10,
+          "inferred_paths": 2,
+          "timing_ms": {
+            "upload_all": 207.4643,
+            "parse_all": 47.9726,
+            "seal_all": 0.2735,
+            "open_all": 0.1321,
+            "build_graph": 880.6482,
+            "verify_all": 58.301,
+            "depth0": [
+              22.6004,
+              22.7456,
+              26.1059,
+              23.1248,
+              20.4482,
+              17.5228,
+              15.214
+            ],
+            "depth2": [
+              44.9236,
+              49.7131,
+              46.347,
+              47.1671,
+              39.5533,
+              35.7952,
+              36.7915
+            ],
+            "traversal": [
+              8.8183,
+              9.8665,
+              9.9469,
+              7.3765,
+              7.5233,
+              6.5962,
+              9.1574
+            ]
+          }
+        },
+        {
+          "records": 2005,
+          "expected_edges": 1503,
+          "edge_scores": {
+            "tp": 1503,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "depth0_scores": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 3,
+            "precision": 1.0,
+            "recall": 0.25,
+            "f1": 0.4
+          },
+          "filename_scores": {
+            "tp": 3,
+            "fp": 1,
+            "fn": 1,
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75
+          },
+          "depth2_scores": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "selected": 4,
+          "unrelated_returned": 0,
+          "outside_selection": 2001,
+          "redacted_fields": 10,
+          "inferred_paths": 2,
+          "timing_ms": {
+            "upload_all": 211.6091,
+            "parse_all": 45.6454,
+            "seal_all": 0.2141,
+            "open_all": 0.1137,
+            "build_graph": 589.2134,
+            "verify_all": 139.8852,
+            "depth0": [
+              24.2046,
+              28.9282,
+              24.2931,
+              24.987,
+              24.3136,
+              18.5697,
+              19.6122
+            ],
+            "depth2": [
+              52.367,
+              55.9974,
+              46.3353,
+              49.6463,
+              41.8552,
+              42.5171,
+              46.7053
+            ],
+            "traversal": [
+              11.4895,
+              10.4921,
+              8.7061,
+              9.3102,
+              6.766,
+              9.4933,
+              9.1542
+            ]
+          }
+        },
+        {
+          "records": 2005,
+          "expected_edges": 1503,
+          "edge_scores": {
+            "tp": 1503,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "depth0_scores": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 3,
+            "precision": 1.0,
+            "recall": 0.25,
+            "f1": 0.4
+          },
+          "filename_scores": {
+            "tp": 3,
+            "fp": 1,
+            "fn": 1,
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75
+          },
+          "depth2_scores": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "selected": 4,
+          "unrelated_returned": 0,
+          "outside_selection": 2001,
+          "redacted_fields": 10,
+          "inferred_paths": 2,
+          "timing_ms": {
+            "upload_all": 215.4371,
+            "parse_all": 43.9744,
+            "seal_all": 0.5061,
+            "open_all": 0.1127,
+            "build_graph": 513.151,
+            "verify_all": 57.7697,
+            "depth0": [
+              21.377,
+              22.407,
+              18.7223,
+              16.6265,
+              17.5645,
+              16.939,
+              16.0698
+            ],
+            "depth2": [
+              45.0583,
+              38.8768,
+              32.7569,
+              35.376,
+              37.8718,
+              35.4268,
+              35.2019
+            ],
+            "traversal": [
+              8.471,
+              5.4095,
+              5.1039,
+              5.5477,
+              6.1127,
+              5.6199,
+              5.5276
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

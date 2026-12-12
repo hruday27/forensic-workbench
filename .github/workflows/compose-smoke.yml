@@ -1,0 +1,39 @@
+name: Compose smoke test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Create disposable settings
+        shell: pwsh
+        run: ./scripts/Initialize-Compose.ps1
+      - name: Build and start the stack
+        run: |
+          git check-ignore -q .env
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 180
+      - name: Check migrations and exercise the deployment
+        run: |
+          docker compose exec -T backend python -m alembic current
+          docker compose exec -T backend python -m app.evidence_keys rotate
+          python3 scripts/smoke_compose.py
+      - name: Collect startup logs
+        if: failure()
+        run: docker compose logs --tail 60
+      - name: Stop the test stack
+        if: always()
+        run: docker compose down

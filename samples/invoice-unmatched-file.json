@@ -1,0 +1,12 @@
+{
+  "records": [
+    {
+      "timestamp": "2026-12-07T10:14:01Z",
+      "host": "WS-07",
+      "filename": "invoice.exe",
+      "file_path": "C:\\Downloads\\invoice.exe",
+      "file_instance_id": "F-099",
+      "sha256": "9d0e699b8aac38f3473ad8402e73fa11e289d58648861a39f06a5afa1ac352fa1"
+    }
+  ]
+}

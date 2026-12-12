@@ -1,0 +1,2 @@
+timestamp,host,boot_id,file_path,sha256,process_id,parent_process_id,process_instance_id
+2026-12-07T10:14:03Z,WS-07,B-09,C:\Downloads\invoice.exe,acde070d688285ec5025e47d96dfb73ae9df6c2656245f2902e191f92e33008a,4820,900,P-046

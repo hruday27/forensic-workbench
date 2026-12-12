@@ -1,0 +1,98 @@
+name: forensic-workbench
+
+x-database-environment: &database-environment
+  FORENSICS_DB_HOST: postgres
+  FORENSICS_DB_PASSWORD: "${FORENSICS_DB_PASSWORD:?Set FORENSICS_DB_PASSWORD in .env}"
+
+x-backend-image: &backend-image
+  image: forensic-workbench-backend:dev
+  build: ./backend
+
+services:
+  neo4j:
+    image: neo4j:5.26.34
+    environment:
+      NEO4J_AUTH: "neo4j/${FORENSICS_NEO4J_PASSWORD:?Set FORENSICS_NEO4J_PASSWORD in .env}"
+      NEO4J_server_http_enabled: "false"
+      NEO4J_server_https_enabled: "false"
+      NEO4J_server_memory_heap_initial__size: "256m"
+      NEO4J_server_memory_heap_max__size: "512m"
+      NEO4J_server_memory_pagecache_size: "192m"
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -a bolt://127.0.0.1:7687 -u neo4j -p \"$${NEO4J_AUTH#*/}\" 'RETURN 1' >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+      start_period: 20s
+
+  postgres:
+    build: ./postgres
+    environment:
+      POSTGRES_DB: forensic_workbench
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      FORENSICS_DB_PASSWORD: "${FORENSICS_DB_PASSWORD:?Set FORENSICS_DB_PASSWORD in .env}"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "forensic_workbench"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  migrate:
+    <<: *backend-image
+    environment: *database-environment
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    <<: *backend-image
+    environment:
+      <<: *database-environment
+      FORENSICS_JWT_SECRET: "${FORENSICS_JWT_SECRET:?Set FORENSICS_JWT_SECRET in .env}"
+      FORENSICS_AUDIT_SECRET: "${FORENSICS_AUDIT_SECRET:?Set FORENSICS_AUDIT_SECRET in .env}"
+      FORENSICS_EVIDENCE_KEY: "${FORENSICS_EVIDENCE_KEY:?Set FORENSICS_EVIDENCE_KEY in .env}"
+      FORENSICS_EVIDENCE_KEYS_DIR: /home/app/evidence-keys
+      FORENSICS_NEO4J_URI: bolt://neo4j:7687
+      FORENSICS_NEO4J_PASSWORD: "${FORENSICS_NEO4J_PASSWORD:?Set FORENSICS_NEO4J_PASSWORD in .env}"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      neo4j:
+        condition: service_healthy
+    volumes:
+      - evidence_keys:/home/app/evidence-keys
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=2).close()"
+      interval: 5s
+      timeout: 3s
+      retries: 8
+      start_period: 5s
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${FORENSICS_WEB_PORT:-5180}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "2", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 8
+      start_period: 5s
+
+volumes:
+  postgres_data:
+  neo4j_data:
+  evidence_keys:
+
