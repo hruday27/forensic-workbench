@@ -89,7 +89,10 @@ def test_upload_records_are_scoped_and_original_is_encrypted(client, monkeypatch
     page = client.get(records_url, params={"limit": 1, "offset": 1}, headers=owner)
     assert page.status_code == 200
     assert page.json()["total"] == 2 and page.json()["items"][0]["source_reference"] == "line 3"
-    assert client.get(url, headers=owner).json()["items"] == [entry]
+    assert "synthetic process.csv" not in client.get(url, headers=owner).text
+    assert client.get(url + "?reveal=true", headers=owner).json()["items"] == [entry]
+    assert "invoice.exe" not in client.get(records_url, headers=owner).text
+    assert "invoice.exe" in client.get(records_url + "?reveal=true", headers=owner).text
     assert client.get(url, headers=other).status_code == 404
     assert client.get(records_url, headers=other).status_code == 404
     assert client.get(f"/api/cases/{other_case['id']}/evidence/{entry['id']}/records", headers=other).status_code == 404

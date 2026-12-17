@@ -24,7 +24,9 @@ Invoke-RestMethod 'http://127.0.0.1:5180/api/health'
 
 Expect `linux` from the first command, **healthy** for PostgreSQL, Neo4j, backend and frontend, and **Exited (0)** for `migrate` and `initialize-keys`. The health response shows `ok` and `forensic-workbench`. The backend waits for migrations, the active evidence key, and Neo4j before it starts. [Compose startup order](https://docs.docker.com/compose/how-tos/startup-order/) · [Compose wait option](https://docs.docker.com/reference/cli/docker/compose/up/)
 
-Sign in from the [Docker Dashboard](http://127.0.0.1:5180/dashboard) with a new investigator account. Create a synthetic test case, open **Graph**, and click **Add invoice demo evidence**. Expect **4 artifacts · 3 relationships**. The automated smoke test also checks AES-GCM and SHA-256 verification, restricted original access, masked graph search, PDF export, and the case audit chain. It creates an account and case with synthetic data in the selected deployment.
+Sign in from the [Docker Dashboard](http://127.0.0.1:5180/dashboard) with an investigator account. Follow the [workstation guide](WORKSTATION-EXPORTS.md) to upload six files into a fresh case and select **Build graph**. The suspicious case should show **63 artifacts and 46 relationships**.
+
+The automated smoke test also checks AES-GCM and SHA-256 verification, restricted original access, masked graph search, PDF export, and the case audit chain. It creates an account and case with synthetic data in the selected deployment.
 
 ```powershell
 py -3.12 scripts\smoke_compose.py

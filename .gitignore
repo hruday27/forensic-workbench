@@ -9,8 +9,8 @@ node_modules/
 dist/
 *.tsbuildinfo
 *.log
-!samples/*.log
-!frontend/public/samples/*.log
+!backend/tests/fixtures/*.log
+local-exports/
 evidence-keys/
 *.key
 *.pem

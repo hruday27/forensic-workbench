@@ -6,12 +6,20 @@ import { formatIst, istFromInput, istToInput } from "./time";
 const fields = {
   filename: "Filename", file_path: "File path", sha256: "SHA-256", process_id: "Process ID",
   url: "URL", ip_address: "IP address", evidence_id: "Evidence ID",
+  parent_process_id: "Parent process ID", event_id: "Event ID", port: "Remote port", host: "Computer name",
+};
+const valueHints: Record<keyof typeof fields, string> = {
+  filename: "Enter a filename", file_path: "Enter a file path", sha256: "Enter a 64-character hash",
+  process_id: "Enter a process ID", url: "Enter a web address", ip_address: "Enter an IP address",
+  parent_process_id: "Enter a parent process ID", event_id: "Enter an event ID",
+  port: "Enter a port number", host: "Enter a computer name",
+  evidence_id: "Enter an upload or record ID",
 };
 const textFields = new Set(["filename", "file_path", "url"]);
 const privacyGroups = {
   show_filenames: "Filenames",
   show_locations: "File paths and URLs",
-  show_network: "Network addresses and ports",
+  show_network: "Computer names, network addresses and ports",
 };
 const previewLabels: Record<string, string> = { ...fields, port: "Port" };
 const graphMessages = {
@@ -149,6 +157,7 @@ function ResultList({ value, showGraph }: { value: Results; showGraph: () => voi
       {value.direct.length > 0 && (
         <section aria-label="Direct matches">
           <h4>Direct matches</h4>
+          <p className="ui-help search-result-help">These records match the filters you entered. Open a result to see which fields matched.</p>
           <ol className="search-records">{value.direct.map(({ record, matches }) => (
             <RecordCard key={record.id} record={record}>
               <p>Matches all submitted filters.</p>
@@ -169,6 +178,7 @@ function ResultList({ value, showGraph }: { value: Results; showGraph: () => voi
       {value.connected.length > 0 && (
         <section aria-label="Connected records">
           <h4>Connected records</h4>
+          <p className="ui-help search-result-help">Open a record to see the arrows that connect it to a direct match.</p>
           <ol className="search-records">{value.connected.map(({ record, path, needs_review }) => (
             <RecordCard key={record.id} record={record} distance={path.length} needsReview={needs_review}>
               <p>Path from a direct match</p>
@@ -273,7 +283,7 @@ export default function SearchPanel({ caseId, token, canReveal, sessionExpired, 
   return (
     <section className="search-panel" aria-label="Investigation search">
       <h3>Investigation search</h3>
-      <p className="search-help">All filled conditions must match the same record. Graph depth adds related records from this case.</p>
+      <p className="ui-help">Search for a detail you know, such as a filename or process ID. Each direct match must meet every condition you enter.</p>
       <form onSubmit={run}>
         <fieldset className="account-fields search-form" disabled={pending}>
           {conditions.map((condition, index) => (
@@ -290,6 +300,7 @@ export default function SearchPanel({ caseId, token, canReveal, sessionExpired, 
               <div className="search-field">
                 <label htmlFor={`search-value-${condition.key}`}>Search value</label>
                 <input id={`search-value-${condition.key}`} value={condition.value} maxLength={2048}
+                  placeholder={valueHints[condition.field]}
                   onChange={(event) => update(condition.key, { value: event.target.value })} />
               </div>
               {textFields.has(condition.field) && <div className="search-field">
@@ -318,22 +329,29 @@ export default function SearchPanel({ caseId, token, canReveal, sessionExpired, 
             </div>
             <div className="search-field">
               <label htmlFor="search-depth">Graph depth</label>
-              <select id="search-depth" value={depth} onChange={(event) => setDepth(Number(event.target.value))}>
+              <select id="search-depth" aria-describedby="search-depth-help" value={depth} onChange={(event) => setDepth(Number(event.target.value))}>
                 <option value={0}>0 · Direct matches only</option>
                 <option value={1}>1 hop</option><option value={2}>2 hops</option><option value={3}>3 hops</option>
               </select>
-            </div>
-            <div className="search-field">
-              <label htmlFor="search-start">Start time (IST)</label>
-              <input id="search-start" type="datetime-local" step="any" value={start} onChange={(event) => setStart(event.target.value)} />
-            </div>
-            <div className="search-field">
-              <label htmlFor="search-end">End time (IST)</label>
-              <input id="search-end" type="datetime-local" step="any" value={end} onChange={(event) => setEnd(event.target.value)} />
+              <small className="ui-help" id="search-depth-help">Each hop follows one arrow from a match to another record.</small>
             </div>
           </div>
+          <details className="detail-disclosure search-time">
+            <summary>Time range (IST){(start || end) && " · Set"}</summary>
+            <div className="search-filters">
+              <div className="search-field">
+                <label htmlFor="search-start">Start time (IST)</label>
+                <input id="search-start" type="datetime-local" step="any" value={start} onChange={(event) => setStart(event.target.value)} />
+              </div>
+              <div className="search-field">
+                <label htmlFor="search-end">End time (IST)</label>
+                <input id="search-end" type="datetime-local" step="any" value={end} onChange={(event) => setEnd(event.target.value)} />
+              </div>
+            </div>
+          </details>
           {canReveal && <fieldset className="search-privacy">
             <legend>Reveal sensitive fields in this search</legend>
+            <p className="ui-help">These details are hidden by default. Select any fields you want shown in the results.</p>
             {Object.entries(privacyGroups).map(([key, label]) => {
               const group = key as PrivacyGroup;
               return (
@@ -359,6 +377,7 @@ export default function SearchPanel({ caseId, token, canReveal, sessionExpired, 
       {pending && <p role="status">Searching evidence…</p>}
       {error && <p className="account-error" role="alert">{error}</p>}
       <section className="search-history" id="search-history" hidden={!historyOpen} aria-label="Search history">
+        <p className="ui-help search-result-help">Reuse filters fills the form. Run saved search repeats a search with protected values.</p>
         {history.state === "loading" && <p role="status">Loading search history…</p>}
         {history.state === "error" && <p className="account-error" role="alert">{history.message}</p>}
         {history.state === "ready" && (

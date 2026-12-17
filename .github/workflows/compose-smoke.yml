@@ -30,7 +30,7 @@ jobs:
         run: |
           docker compose exec -T backend python -m alembic current
           docker compose exec -T backend python -m app.evidence_keys status
-          python3 scripts/smoke_compose.py
+          python3 scripts/smoke_compose.py --workstations
       - name: Collect startup logs
         if: failure()
         run: docker compose logs --tail 60

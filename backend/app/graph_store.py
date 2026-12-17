@@ -6,6 +6,8 @@ import os
 from neo4j import GraphDatabase, unit_of_work
 
 from .graph_rules import FIELDS, Artifact, Link, node_title
+from .review import review_notes
+from .windows_security import security_flags
 
 
 PREVIEW_LIMIT = 120
@@ -71,22 +73,39 @@ def replace_graph(tx, key: str, revision: str, nodes: list[dict], links: list[di
         """, key=key, rows=rows).consume()
     tx.run("""
         MATCH (g:CaseGraph {key: $key})
-        SET g.revision = $revision, g.node_count = $node_count, g.edge_count = $edge_count
-    """, key=key, revision=revision, node_count=len(nodes), edge_count=len(links)).consume()
+        SET g.revision = $revision, g.node_count = $node_count, g.edge_count = $edge_count,
+            g.flagged_count = $flagged_count
+    """, key=key, revision=revision, node_count=len(nodes), edge_count=len(links),
+         flagged_count=sum(n["flagged"] for n in nodes)).consume()
 
 
 def build_graph(key: str, revision: str, artifacts: list[Artifact], links: list[Link]) -> None:
     connection = graph_connection()
     prepare_graph(*connection)
-    nodes = [
-        {
+    notes = review_notes(artifacts, links)
+    security = security_flags(artifacts)
+    nodes = []
+    for artifact in artifacts:
+        flag = security.get(artifact.id)
+        reasons = notes.get(artifact.id, [])
+        sources = []
+        if flag is not None:
+            reasons = [*reasons, flag.reason]
+            sources = [
+                {
+                    "id": item.id, "upload_id": item.upload_id, "source_reference": item.source_reference,
+                    "timestamp": item.attributes["timestamp"],
+                }
+                for item in flag.supporting_records
+            ]
+        nodes.append({
             "id": artifact.id, "upload_id": artifact.upload_id, "kind": artifact.kind,
             "title": node_title(artifact), "source_reference": artifact.source_reference,
+            "event_time": artifact.attributes.get("timestamp"),
+            "flagged": bool(reasons), "review": reasons, "review_sources_json": json.dumps(sources),
             "attributes_json": json.dumps({field: artifact.attributes[field] for field in FIELDS if field in artifact.attributes}),
             "revision": revision,
-        }
-        for artifact in artifacts
-    ]
+        })
     edges = [
         {
             "id": link.id, "source": link.source, "target": link.target, "kind": link.kind,
@@ -99,10 +118,16 @@ def build_graph(key: str, revision: str, artifacts: list[Artifact], links: list[
         session.execute_write(replace_graph, key, revision, nodes, edges)
 
 
-def read_preview(tx, key: str, revision: str) -> dict:
+def decode_artifact(row: dict) -> None:
+    row["attributes"] = json.loads(row.pop("attributes_json"))
+    row["review_sources"] = json.loads(row.pop("review_sources_json") or "[]")
+
+
+def read_preview(tx, key: str, revision: str, center: str | None = None) -> dict:
     summary = tx.run("""
         MATCH (g:CaseGraph {key: $key})
-        RETURN g.revision AS revision, g.node_count AS node_count, g.edge_count AS edge_count
+        RETURN g.revision AS revision, g.node_count AS node_count, g.edge_count AS edge_count,
+               g.flagged_count AS flagged_count
     """, key=key).single()
     if summary is None:
         return {"state": "pending"}
@@ -111,9 +136,12 @@ def read_preview(tx, key: str, revision: str) -> dict:
 
     nodes = tx.run("""
         MATCH (g:CaseGraph {key: $key, revision: $revision})-[:CONTAINS_ARTIFACT]->(n:EvidenceArtifact {revision: $revision})
-        RETURN n { .id, .upload_id, .kind, .title, .source_reference, .attributes_json } AS artifact
-        ORDER BY artifact.kind, artifact.title, artifact.id LIMIT $limit
-    """, key=key, revision=revision, limit=PREVIEW_LIMIT).value("artifact")
+        WITH n, COUNT { (n)-[:CORRELATED_WITH]-() } AS degree,
+             CASE WHEN $center IS NULL THEN 0 WHEN n.id = $center THEN 2
+                  WHEN EXISTS { MATCH (n)-[:CORRELATED_WITH]-(m) WHERE m.id = $center } THEN 1 ELSE 0 END AS priority
+        ORDER BY priority DESC, n.flagged DESC, degree DESC, n.kind, n.title, n.id LIMIT $limit
+        RETURN n { .id, .upload_id, .kind, .title, .source_reference, .attributes_json, .review, .review_sources_json } AS artifact
+    """, key=key, revision=revision, limit=PREVIEW_LIMIT, center=center).value("artifact")
     if len(nodes) != min(summary["node_count"], PREVIEW_LIMIT):
         return {"state": "stale"}
 
@@ -127,18 +155,41 @@ def read_preview(tx, key: str, revision: str) -> dict:
     if len(nodes) == summary["node_count"] and len(links) != summary["edge_count"]:
         return {"state": "stale"}
     for node in nodes:
-        node["attributes"] = json.loads(node.pop("attributes_json"))
+        decode_artifact(node)
     for link in links:
         link["support"] = json.loads(link.pop("support_json"))
     return {
         "state": "ready", "revision": revision, "node_count": summary["node_count"],
-        "edge_count": summary["edge_count"], "nodes": nodes, "links": links,
+        "edge_count": summary["edge_count"], "flagged_count": summary["flagged_count"], "nodes": nodes, "links": links,
     }
 
 
-def graph_preview(key: str, revision: str) -> dict:
+def graph_preview(key: str, revision: str, center: str | None = None) -> dict:
     with graph_driver(*graph_connection()).session(database="neo4j") as session:
-        return session.execute_read(read_preview, key, revision)
+        return session.execute_read(read_preview, key, revision, center)
+
+
+def read_timeline(tx, key: str, revision: str, kind: str | None, flagged: bool, offset: int, limit: int):
+    filters = """
+        MATCH (g:CaseGraph {key: $key, revision: $revision})-[:CONTAINS_ARTIFACT]->(n:EvidenceArtifact {revision: $revision})
+        WHERE ($kind IS NULL OR n.kind = $kind) AND (NOT $flagged OR n.flagged)
+    """
+    params = dict(key=key, revision=revision, kind=kind, flagged=flagged)
+    total = tx.run(filters + " RETURN count(n) AS total", **params).single()["total"]
+    rows = tx.run(filters + """
+        WITH n ORDER BY n.event_time ASC, n.id ASC SKIP $offset LIMIT $limit
+        RETURN n { .id, .upload_id, .kind, .title, .source_reference, .attributes_json, .review, .review_sources_json } AS artifact
+    """, **params, offset=offset, limit=limit).value("artifact")
+    if not tx.run("MATCH (g:CaseGraph {key:$key, revision:$revision}) RETURN g.key", **params).single():
+        return None
+    for node in rows:
+        decode_artifact(node)
+    return {"total": total, "items": rows}
+
+
+def graph_timeline(key: str, revision: str, kind: str | None, flagged: bool, offset: int, limit: int):
+    with graph_driver(*graph_connection()).session(database="neo4j") as session:
+        return session.execute_read(read_timeline, key, revision, kind, flagged, offset, limit)
 
 
 @unit_of_work(timeout=6)

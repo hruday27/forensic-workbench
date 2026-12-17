@@ -1,0 +1,5 @@
+"Computer","UtcTime","Channel","EventID","GroupName","GroupSid","LogonType","MemberSid","ProviderName","RecordId","SourceIp","SubjectDomainName","SubjectUserName","TargetDomainName","TargetUserName"
+"DESKTOP-ACCT07","2026-12-10 03:27:52.000","Security","4625","","","2","","Microsoft-Windows-Security-Auditing","12018","","","","NORTHWIND","meera"
+"DESKTOP-ACCT07","2026-12-10 03:28:04.000","Security","4624","","","2","","Microsoft-Windows-Security-Auditing","12019","","","","NORTHWIND","meera"
+"DESKTOP-ACCT07","2026-12-10 04:18:11.000","Security","4732","Remote Desktop Users","S-1-5-32-555","","S-1-5-21-1293485071-3005192553-2004922171-1032","Microsoft-Windows-Security-Auditing","12020","","NORTHWIND","it-support","",""
+"DESKTOP-ACCT07","2026-12-10 04:35:29.000","Security","4624","","","2","","Microsoft-Windows-Security-Auditing","12021","","","","NORTHWIND","meera"

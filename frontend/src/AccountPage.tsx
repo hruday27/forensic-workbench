@@ -116,8 +116,14 @@ export function AccountPage({ startView = "overview", startMode }: { startView?:
   }
 
   return (
-    <main className="workbench account-page">
-      <a className="account-back" href="/">{projectTitle}</a>
+    <main className="account-page">
+      <header className="account-brand">
+        <a className="account-back" href="/">
+          <span className="brand-mark" aria-hidden="true">FW</span>
+          <span>Forensic Workbench</span>
+        </a>
+        <p>{projectTitle}</p>
+      </header>
       <section className="account-panel" aria-labelledby="account-heading">
         <h1 id="account-heading">{registering ? "Create your account" : "Sign in"}</h1>
         {startView !== "overview" && !registering && <p className="case-empty account-intent">

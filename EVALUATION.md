@@ -1,4 +1,22 @@
-# Phase 18 evaluation
+# Phase 21 evaluation
+
+The [workstation benchmark](backend/evaluate_workstations.py) assigns expected edges from simulated event identities independently of the graph matcher. Each workstation has eight related records and four unrelated observations. It exercises all seven relationship types. Every ten workstations repeat the same controlled error distribution. Results describe this synthetic workload, with no independent human adjudication or field validation. [Raw results](workstation-results.json)
+
+| Records | Correct links | False links | Missed links | Graph build | Direct search | Three-hop search |
+|---:|---:|---:|---:|---:|---:|---:|
+| 120 | 67 | 1 | 3 | 242 ms | 26.2 ms | 86.4 ms |
+| 1,200 | 670 | 10 | 30 | 736 ms | 28.5 ms | 100.9 ms |
+| 6,000 | 3,350 | 50 | 150 | 1,778 ms | 26.6 ms | 93.2 ms |
+
+**Relationship precision was 98.53%, recall was 95.71%, and F1 was 97.10%.** An unrelated connection with an incorrect process identifier produced one false link per ten machines. Missing process identity, duplicate executable content and repeated visits each caused one missed link. The same proportions at each size reflect the repeated scenarios.
+
+For a fully observed target chain, the direct PID search selected one of eight labelled records. Three hops retrieved all eight with zero unrelated rows. The masked responses exposed zero of the 17 measured upload-name, path, URL, address and port values. Explicitly revealing all groups returned 17. The count measures those selected fields and excludes indirect identification. Review flags are separate from edge accuracy. These measurements do not estimate malware detection accuracy.
+
+Times come from an isolated local Docker stack using FastAPI TestClient with PostgreSQL and Neo4j. A warm-up preceded one build per size and seven timed searches per depth. The search columns are medians. They include application and database processing, excluding browser rendering and external HTTP transport.
+
+To reproduce, install the backend development requirements and provide the isolated test database URL and Neo4j settings described in the README. From the backend folder run `python evaluate_workstations.py --output workstation-results.json`. Use a dedicated PostgreSQL database with a name beginning with `forensic_test_`. The benchmark creates synthetic cases there.
+
+## Earlier Phase 18 evaluation
 
 The Workbench passed the functional and security checks below on 12 December 2026. In the labelled invoice scenario, exact process search found one of four relevant records. The same search with two graph hops found all four and returned zero unrelated records. The [raw measurements](evaluation-results.json) contain the per-trial scores and timings.
 

@@ -1,2 +1,0 @@
-timestamp,host,url,file_path,file_instance_id,sha256
-2026-12-07T10:13:57Z,WS-07,https://example.com/downloads/invoice.exe,C:\Downloads\invoice.exe,F-021,acde070d688285ec5025e47d96dfb73ae9df6c2656245f2902e191f92e33008a

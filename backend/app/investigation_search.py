@@ -14,7 +14,7 @@ from .cases import no_store, require_case
 from .database import DatabaseSession
 from .evidence_parsing import ArtifactType, MAX_FIELD_LENGTH, normalize_value
 from .graph import case_graph_key, signature, usable_records
-from .graph_rules import Artifact, node_title
+from .graph_rules import RelationshipKind, Artifact, node_title
 from .graph_store import GraphConfigurationError, graph_paths
 from .models import EvidenceRecord, EvidenceUpload, InvestigationQuery, RoleName
 
@@ -22,7 +22,10 @@ from .models import EvidenceRecord, EvidenceUpload, InvestigationQuery, RoleName
 router = APIRouter(prefix="/api/cases/{case_id}/search", tags=["Investigation search"], dependencies=[Depends(no_store)])
 RESULT_LIMIT = 50
 HISTORY_LIMIT = 20
-SearchField = Literal["filename", "file_path", "sha256", "process_id", "url", "ip_address", "evidence_id"]
+SearchField = Literal[
+    "filename", "file_path", "sha256", "process_id", "url", "ip_address", "evidence_id",
+    "parent_process_id", "event_id", "port", "host",
+]
 MatchMode = Literal["exact", "contains"]
 GraphState = Literal["not_requested", "pending", "ready", "stale", "unavailable"]
 TEXT_FIELDS = {"filename", "file_path", "url"}
@@ -30,9 +33,9 @@ PrivacyGroup = Literal["show_filenames", "show_locations", "show_network"]
 SENSITIVE_FIELDS: dict[str, PrivacyGroup] = {
     "filename": "show_filenames", "upload_filename": "show_filenames",
     "file_path": "show_locations", "url": "show_locations",
-    "ip_address": "show_network", "port": "show_network",
+    "ip_address": "show_network", "port": "show_network", "host": "show_network",
 }
-PREVIEW_FIELDS = ("file_path", "url", "ip_address", "port")
+PREVIEW_FIELDS = ("file_path", "url", "ip_address", "port", "event_id")
 
 
 class SearchPrivacy(BaseModel):
@@ -119,7 +122,7 @@ class DirectResult(BaseModel):
 class SearchStep(BaseModel):
     parent: RecordLabel
     child: RecordLabel
-    kind: Literal["saved_as", "executed_as", "opened_connection"]
+    kind: RelationshipKind
     confidence: Literal["source_linked", "inferred"]
     rule: str
     forward: bool
@@ -232,7 +235,7 @@ def direct_search(session: Session, case_id: UUID, criteria: SearchCriteria) -> 
             continue
         column = EvidenceRecord.attributes[condition.field].astext
         value = condition.value
-        if condition.field in ("filename", "file_path"):
+        if condition.field in ("filename", "file_path", "host"):
             column = func.lower(column)
             value = value.lower()
         if condition.mode == "contains":
@@ -328,8 +331,12 @@ def search_and_log(session: Session, case_id: UUID, principal: Principal, criter
     revealed = {
         SENSITIVE_FIELDS[field]
         for record in records for field, value in record.preview.items()
-        if value is not None
+        if value is not None and field in SENSITIVE_FIELDS
     }
+    for result in results.direct:
+        for match in result.matches:
+            if match.value is not None and match.field in SENSITIVE_FIELDS:
+                revealed.add(SENSITIVE_FIELDS[match.field])
     if any(record.upload_filename is not None for record in records):
         revealed.add("show_filenames")
     disclosure = DisclosureSummary(

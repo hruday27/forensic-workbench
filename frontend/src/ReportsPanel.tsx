@@ -53,11 +53,11 @@ function Preview({ report }: { report: Report }) {
       <h4>{report.case.title}</h4>
       <p>{report.author} · Generated {time(report.created_at)}</p>
     </header>
-    <h5>Saved investigation query</h5>
+    <h5>Search used for this report</h5>
     <p>{criteriaLabel(report.criteria)} · Saved {time(report.search_saved_at)}</p>
     <h5>Investigator conclusions</h5>
     <p className="report-conclusion">{report.conclusions || "No investigator conclusions recorded."}</p>
-    <h5>Machine-generated findings</h5>
+    <h5>Evidence found</h5>
     <p className="report-counts" role="status">
       <span>{findings.direct.length} direct {findings.direct.length === 1 ? "match" : "matches"}</span>
       <span>{findings.connected.length} connected {findings.connected.length === 1 ? "record" : "records"}</span>
@@ -162,6 +162,7 @@ export default function ReportsPanel({ caseId, token, sessionExpired, openSearch
 
   return <section className="report-panel" aria-label="Investigation reports">
     <h3>Investigation reports</h3>
+    <p className="ui-help">Turn a saved search into a report you can download. The report keeps sensitive search fields hidden.</p>
     {sources.state === "loading" && <p role="status">Loading saved searches and reports…</p>}
     {sources.state === "error" && <p className="account-error" role="alert">{sources.message}</p>}
     {sources.state === "ready" && (

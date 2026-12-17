@@ -11,6 +11,8 @@ type Props = { caseId?: string; token: string; sessionExpired: () => void };
 
 const pageSize = 25;
 const actionNames: Record<string, string> = {
+  "evidence.names": "Upload names revealed", "evidence.reveal": "Evidence fields revealed",
+  "graph.reveal": "Graph fields revealed", "timeline.reveal": "Timeline fields revealed",
   "account.register": "Account created", "account.status": "Account status changed",
   "auth.login": "Sign-in attempt", "auth.logout": "Signed out",
   "case.create": "Case created", "case.update": "Case updated", "evidence.upload": "Evidence uploaded and processed",
@@ -78,6 +80,10 @@ export default function AuditPanel({ caseId, token, sessionExpired }: Props) {
         <button type="button" className="case-primary" disabled={Boolean(busy) || events.state !== "ready"}
           onClick={() => void act("check")}>{busy === "check" ? "Verifying…" : "Verify audit chain"}</button>
       </div>
+      <p className="ui-help">
+        {caseId ? "This log shows actions taken in the case and their outcomes." : "This log shows system activity, including account and sign-in events."}
+        {" "}Verify audit chain checks the saved entries for changes or gaps.
+      </p>
       {events.state === "loading" && <p role="status">Loading audit entries…</p>}
       {events.state === "error" && <p className="account-error" role="alert">{events.message}</p>}
       {error && <p className="account-error" role="alert">{error}</p>}

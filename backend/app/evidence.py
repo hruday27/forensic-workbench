@@ -20,6 +20,7 @@ from .cases import no_store, require_case
 from .database import DatabaseSession
 from .evidence_crypto import seal_evidence
 from .evidence_integrity import OriginalRecovery, Reason, Status, recover_original
+from .preview_privacy import authorize_disclosure, protected_fields
 from .evidence_keys import EvidenceKeyUnavailable, WrappingKey, active_wrapping_key, wrapping_key
 from .evidence_parsing import ArtifactType, EvidenceFormatError, MAX_UPLOAD_BYTES, SUPPORTED_SUFFIXES, parse_evidence
 from .models import EvidencePayload, EvidenceRecord, EvidenceUpload, EvidenceVerification, InvestigationEvent, RoleName
@@ -111,7 +112,7 @@ def upload_name(encoded: str) -> tuple[str, str]:
         raise HTTPException(400, "Send a filename of up to 255 characters without a directory.")
     suffix = PurePath(filename).suffix.lower().removeprefix(".")
     if suffix not in SUPPORTED_SUFFIXES:
-        raise HTTPException(415, "Choose a CSV, JSON, TXT, or LOG file.")
+        raise HTTPException(415, "Choose a CSV, TSV, JSON, JSONL, NDJSON, TXT or LOG file.")
     return filename, suffix
 
 
@@ -229,6 +230,7 @@ def list_uploads(
     case_id: UUID, principal: Authenticated, session: DatabaseSession,
     limit: Annotated[int, Query(ge=1, le=100)] = 10,
     offset: Annotated[int, Query(ge=0)] = 0,
+    reveal: bool = False,
 ) -> UploadPage:
     require_case(session, case_id, principal.user.id)
     selected = EvidenceUpload.investigation_id == case_id
@@ -237,7 +239,13 @@ def list_uploads(
         select(EvidenceUpload).where(selected).order_by(EvidenceUpload.created_at.desc(), EvidenceUpload.id.desc())
         .offset(offset).limit(limit)
     )
-    return UploadPage(items=[UploadView.model_validate(row) for row in rows], total=total)
+    page = UploadPage(items=[UploadView.model_validate(row) for row in rows], total=total)
+    if reveal:
+        authorize_disclosure(session, principal, case_id, "evidence.names")
+    else:
+        for item in page.items:
+            item.filename = f"Upload {item.id.hex[:8]}.{item.format}"
+    return page
 
 
 @router.get("/{upload_id}/records", response_model=RecordPage)
@@ -245,6 +253,7 @@ def evidence_records(
     case_id: UUID, upload_id: UUID, principal: Authenticated, session: DatabaseSession,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
+    reveal: bool = False,
 ) -> RecordPage:
     upload = require_upload(session, case_id, upload_id, principal.user.id)
     latest_conclusive = session.scalar(
@@ -263,6 +272,11 @@ def evidence_records(
         .offset(offset).limit(limit)
     )
     page = RecordPage(items=[RecordView.model_validate(row) for row in rows], total=upload.record_count)
+    if reveal:
+        authorize_disclosure(session, principal, case_id, "evidence.reveal", upload_id)
+        return page
+    for item in page.items:
+        item.attributes = protected_fields(item.attributes)
     audit_event(session, "evidence.preview", "allowed", "normalized_records",
                 actor_id=principal.user.id, case_id=case_id, evidence_id=upload_id)
     session.commit()

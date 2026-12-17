@@ -14,7 +14,7 @@ from test_cases import investigator, new_case
 from test_evidence import send_file
 
 
-SAMPLES = Path(__file__).resolve().parents[2] / "samples"
+SAMPLES = Path(__file__).resolve().parent / "fixtures"
 INVOICE = (
     ("invoice-downloads.csv", "download"),
     ("invoice-file-metadata.json", "file_metadata"),
@@ -51,7 +51,10 @@ def test_neo4j_projects_real_uploads_and_preserves_rule_support(client, graph_ca
 
     response = client.post(url + "/graph", headers=owner)
     assert response.status_code == 200, response.text
-    graph = response.json()
+    masked = response.json()
+    for value in ("invoice.exe", "invoice-process.csv", "WS-07", "F-021", "203.0.113.18", "P-046"):
+        assert value not in response.text
+    graph = client.get(url + "/graph?reveal=true", headers=owner).json()
     assert (graph["state"], graph["node_count"], graph["edge_count"]) == ("ready", 4, 3)
     lookup = {node["id"]: node for node in graph["nodes"]}
     assert {node["kind"] for node in lookup.values()} == {"download", "file_metadata", "process_log", "network_log"}
@@ -66,8 +69,8 @@ def test_neo4j_projects_real_uploads_and_preserves_rule_support(client, graph_ca
     assert links["opened_connection"]["support"]["process_instance_id"] == "P-046"
     assert links["opened_connection"]["support"]["process_time"] == "2026-12-07T10:14:03+00:00"
     assert lookup[links["opened_connection"]["target"]]["attributes"]["ip_address"] == "203.0.113.18"
-    assert client.post(url + "/graph", headers=owner).json() == graph
-    assert client.get(url + "/graph", headers=owner).json() == graph
+    assert client.post(url + "/graph", headers=owner).json() == masked
+    assert client.get(url + "/graph", headers=owner).json() == masked
 
 
 def test_same_name_and_path_with_different_hash_stays_unlinked(client, graph_case):
@@ -83,7 +86,8 @@ def test_same_name_and_path_with_different_hash_stays_unlinked(client, graph_cas
     graph = response.json()
     assert (graph["state"], graph["node_count"], graph["edge_count"]) == ("ready", 5, 3)
     assert graph["links"] == original["links"]
-    unmatched = next(node for node in graph["nodes"] if node["upload_filename"] == "invoice-unmatched-file.json")
+    revealed = client.get(url + "/graph?reveal=true", headers=owner).json()
+    unmatched = next(node for node in revealed["nodes"] if node["upload_filename"] == "invoice-unmatched-file.json")
     assert unmatched["title"] == "invoice.exe"
     assert unmatched["attributes"]["file_instance_id"] == "F-099"
     assert all(unmatched["id"] not in (link["source"], link["target"]) for link in graph["links"])

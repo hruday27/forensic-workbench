@@ -2,7 +2,11 @@
 
 This B.Tech project traces related forensic artifacts and controls evidence disclosure.
 
-## Phase 19 checkpoint
+## Phase 21 · Workstation investigation
+
+Use the [workstation guide](WORKSTATION-EXPORTS.md) to generate two fictional datasets or collect selected Windows, browser and file metadata. The Evidence page suggests categories for multiple files. The Graph page groups records, highlights paths and links a full-case IST timeline to the graph. Review flags point to specific patterns and show their reasons. Rebuild older graphs once.
+
+The API masks upload names, record details, node titles and sensitive relationship fields by default. A case investigator can request disclosure. Evidence, graph and timeline disclosures appear in the audit chain. Original-file access uses its own permission.
 
 See the [evaluation](EVALUATION.md) for the functional and security checks, labelled graph results, privacy measurements, and performance across three evidence volumes.
 
@@ -162,14 +166,12 @@ In the provisioned Windows workspace, run the existing `Start-LocalWorkbench.ps1
 
 ## Evidence upload walkthrough
 
-1. Open [Evidence uploads](http://127.0.0.1:5173/evidence) and sign in. If you have multiple cases, select one from the list. Choose **Use sample process log**, then select **Upload file**. The shortcut fills in the evidence type and loads the synthetic `invoice-process.csv` sample.
-2. Check the original filename, the SHA-256 fingerprint, and the normalized process and file fields. The preview should show one record with **Source line 2** and process ID **4820**.
-3. Try the same file under the same evidence type. The application reports a duplicate, and the case still contains one upload.
+See [Workstation exports and graph interpretation](WORKSTATION-EXPORTS.md) for the two generated datasets, the Windows capture command, supported schemas, limits and upload mapping.
+
+1. Open your case and select **Evidence**. Choose [ProcessCreation.csv](samples/Suspicious/ProcessCreation.csv), confirm **Process log**, and click **Upload file**.
+2. Review the 14 records, original filename, SHA-256 fingerprint and source lines. Verify the stored original.
+3. Upload the five remaining exports from that folder using their corresponding types. Use a separate case for the normal set. Repeating identical content under the same evidence type in a case returns a duplicate warning.
 4. Return to **Overview** to see the **Evidence uploaded** activity.
-
-The sample files are synthetic. For the full `invoice.exe` scenario, upload `invoice-downloads.csv` as **Download history**, `invoice-file-metadata.json` as **File metadata**, and `invoice-network.log` as **Network log**.
-
-Uploads support up to 5 MiB and 10,000 records per file. CSV uses a header row. JSON accepts an object, a record array, or a `records` array inside an object. TXT and LOG accept one JSON object per line, and plain text is supported for system logs. Inputs can be UTF-8 or BOM-marked UTF-16. Valid timestamps are normalized to UTC. Invalid fields are flagged on the affected record and missing fields stay unset. The original file is preserved byte for byte under encryption.
 
 ## Evidence integrity walkthrough
 
@@ -181,8 +183,8 @@ The integration tests use an isolated PostgreSQL database to check altered ciphe
 
 ## Evidence encryption and key rotation
 
-1. In the existing demo case, open **Evidence → invoice-process.csv**. Under **Stored original integrity**, check **AES-256-GCM**, **Stored wrapping key**, and **Active wrapping key**. A file stored before versioned keys shows `legacy`. Click **Verify integrity** and expect **Verified**.
-2. Create a separate test case. Open **Evidence → Use sample process log → Upload file**. The new file's stored wrapping key should match the active `key-…` ID. Click **Verify integrity** and expect **Verified** again.
+1. In the existing demo case, open **Evidence → ProcessCreation.csv**. Under **Stored original integrity**, check **AES-256-GCM**, **Stored wrapping key**, and **Active wrapping key**. A file stored before versioned keys shows `legacy`. Click **Verify integrity** and expect **Verified**.
+2. Create a separate test case. Open **Evidence**, choose **Process log**, select **ProcessCreation.csv** and click **Upload file**. The new file's stored wrapping key should match the active `key-…` ID. Click **Verify integrity** and expect **Verified** again.
 3. For a rotation demo on the provisioned Windows workspace, run the existing launcher with `-RotateEvidenceKey`. Read the new public key ID from the output. Upload a sample into a fresh test case to see the new ID on intake, then reopen an earlier upload and verify it again.
 
 The operator can set `FORENSICS_EVIDENCE_KEYS_DIR` to a restricted directory outside the source checkout and run `python -m app.evidence_keys rotate` from the backend environment. The command writes a fresh key and atomically replaces the `active-key` marker. `python -m app.evidence_keys status` prints the active ID. The local launcher uses `work/phase3/evidence-keys` for the provisioned workspace.
@@ -193,7 +195,7 @@ AES-GCM authenticates the ciphertext and its associated case and upload IDs. SHA
 
 ## Original-file access walkthrough
 
-Use a synthetic upload such as `invoice-process.csv` in **Phase 11 key test**.
+Use a synthetic upload such as `ProcessCreation.csv` in **Phase 11 key test**.
 
 | Step | What you should see | What you can explain to faculty |
 | --- | --- | --- |
@@ -203,19 +205,19 @@ Use a synthetic upload such as `invoice-process.csv` in **Phase 11 key test**.
 | Click **Restrict original downloads**, then try downloading again. | The request is denied again. | A new request uses the current permission. The case owner can revoke it for future requests. |
 | Expand **Recent original access**. | Permission changes, a verified release, and denied attempts are listed. | Each decision records the requested case and upload, the caller when authenticated, the time, and the outcome. |
 
-Original files are the complete bytes that were uploaded. Normalized records are the fields the parser extracts for browsing, searching, and constructing graph nodes. Original-file permission controls the complete file. The case's existing access rules govern its normalized records and graph, and Phase 10 redaction governs the Investigation Search response.
+Original files are the complete bytes that were uploaded. Normalized records are the fields the parser extracts for browsing, searching, and constructing graph nodes. Original-file permission controls the complete file. Case membership controls access to normalized records and the graph. A case investigator can reveal masked details in Evidence or Graph. Investigation Search has separate controls for filenames, locations and network details.
 
 For a byte-level check, run `Get-FileHash -Algorithm SHA256 -LiteralPath <downloaded-file-path>` in PowerShell and compare the hexadecimal hash with **Upload SHA-256**. The automated tests also cover anonymous requests, another case, the administrator role, and a stored original that fails authentication after an earlier successful check.
 
 ### The project in one example
 
-The input is four synthetic exports from the same investigation. They describe a download, a saved file, a process, and a network connection. The Workbench extracts fields such as path, SHA-256, and process-instance ID. It connects records in Neo4j when a rule finds matching fields. Searching for process ID `4820` returns a direct process record and can follow links to its related records. The privacy controls decide which fields appear in those results. If an investigator later needs the complete CSV, original-file authorization and fresh cryptographic checks govern its release.
+The suspicious workstation includes seven exports. PowerShell 7924 has a recorded parent, two network connections, a file creation and a DNS event. Graph search retrieves those links from Neo4j. The investigator can inspect the source rows and decide which additional evidence to review.
 
 ## Report walkthrough
 
-1. Run the demo search for **Process ID** `4820`, **Process log**, at **2 hops**.
+1. Search the suspicious case for **Process ID** `7924`, **Process log**, at **1 hop**.
 2. Open **Reports**, choose that saved search, and click **Generate report**. You can add investigator conclusions before generation.
-3. Expect **1 direct match** and **3 connected records**. Expand a connected item to inspect its path and the explanations.
+3. Expect **1 direct match** and **5 connected records**. Expand a connected item to inspect its path and the explanations.
 4. Click **Download PDF** or **Download JSON**. Reopen a snapshot from **Saved reports**. Access checks use current case membership and report ownership. A saved report must be regenerated if its selected records become ineligible.
 
 Reports mask protected artifact fields even if the saved search originally revealed them. PDF text uses the bundled Vera fonts and spells out unsupported glyphs as Unicode code points. JSON preserves the original text.
@@ -236,31 +238,18 @@ Keep `FORENSICS_AUDIT_SECRET` fixed and protect it separately from the database.
 
 ## Evidence graph walkthrough
 
-1. Open [Evidence graph](http://127.0.0.1:5173/graph) and sign in. Select a case if you have more than one.
-2. Select **Add invoice demo evidence** in a synthetic case to import the four bundled files through the normal evidence intake and build the graph. Existing copies of the same demo files are reused. For your own uploads, select **Build graph**.
-3. The demo contains four artifacts and three relationships. Select **Ran as** to see an **Inferred match** from `invoice-file-metadata.json` at `#/records/0` to `invoice-process.csv` at `line 2`. Select either record to inspect its graph fields. **Saved as** and **Opened connection** show source-linked matches. The dashed relationship marks an inferred match.
-4. To test a file that stays unlinked, open **Evidence**, select **File metadata**, and upload the bundled [invoice-unmatched-file.json](samples/invoice-unmatched-file.json). Use a demo case for this test. Return to **Graph** and select **Build graph**. Expect **5 artifacts and 3 relationships**. The new file has the same host, path, and filename as the linked file but a different SHA-256 and file-instance ID (`F-099`).
-
-When upgrading a case from Phase 7, select **Build graph** once to refresh the existing projection.
-
-In the graph explorer, set **Artifact type** to **Network connection** to leave the connection visible. Select **Reset graph view** and try **Find in graph** with `203.0.113.18`. The matching artifact is outlined. Expand **Trace a path** below the canvas, choose the **Download** and **Network connection** endpoints, and click **Trace path**. The linked invoice records should show **3 hops highlighted**. Selecting the unmatched file as the start should report **No path in the displayed graph**.
-
-Select a process node and choose **Focus neighborhood** to show the process and its adjacent records. Change **Neighborhood depth** to add further connected records. The graph follows edges in both directions for exploration and keeps the recorded direction on each path step.
-
-| Relationship | Initial rule |
-| --- | --- |
-| Download → File | Same host and source file-instance ID, with consistent timestamps when both are present |
-| File → Process | Same host, normalized executable path, and SHA-256, with the process timestamp at most 24 hours after the file timestamp |
-| Process → Network | Same host, boot ID, and process-instance ID, with consistent timestamps when both are present |
-
-Each rule requires a unique candidate. A filename or a process ID alone supplies too little context to create a relationship.
+1. After uploading the seven [suspicious case exports](samples/Suspicious), select **Graph → Build graph**. Rebuild any existing case after a rule revision.
+2. Expect 71 records and 46 relationships after all seven exports, including SecurityEvents.csv, are uploaded. Enter 7924 in **Find in graph** and choose the PowerShell process in **Focus on a matching record**. Select an arrow or choose a connection in **Inspect a relationship**.
+3. Review the [seven relationship types and matching requirements](WORKSTATION-EXPORTS.md#how-records-are-joined). Use **Reset graph view** before tracing paths across the preview.
+4. Build a separate case with the seven [normal exports](samples/Normal). Expect 58 records, 36 relationships and zero flags. The Suspicious set shows five flags. Select **System log** under **Flagged records** to review the three Windows Security flags.
 
 ## Investigation search walkthrough
 
-1. Open [Investigation search](http://127.0.0.1:5173/search) and select the invoice demo case. Use **Graph → Build graph** first if the graph is out of date.
-2. Select **Process ID** for **Search field**, enter `4820` for **Search value**, and select **Process log** for **Evidence type**. Run the search at depth **0** and expect **1 direct match and 0 connected records**.
-3. Set **Graph depth** to **1 hop** and rerun. Expect **1 direct match and 2 connected records**. At **2 hops**, expect **1 direct match and 3 connected records**. Expand the download result to see its two-step path from the process match. This connected set excludes the unmatched file from the Phase 8 demo.
-4. To find that file directly, select **Filename**, enter `invoice.exe`, select **File metadata**, and run at depth **0**. Expect two direct matches if you uploaded the unmatched sample.
+1. Select the suspicious case. Use **Graph → Build graph** if its graph is out of date.
+2. Select **Process ID**, enter `7924`, and choose **Process log**. At depth **0** expect **1 direct match and 0 connected records**.
+3. At **1 hop**, expect **1 direct match and 5 connected records**.
+4. To find the repeated connections directly, search for **Remote port** `8443` with **Network log** at depth **0**. Expect two matches.
+
 5. Select **Search history** beside **Run search**. Use **Reuse filters** to restore a prior search with visible filters. Use **Run saved search** to rerun a query with hidden filter values on the server.
 
 Filename and path matching ignore case. Filename, path, and URL support exact and literal contains matching. SHA-256 and Evidence ID can match a normalized record or its parent upload. Evidence type and time limits apply to direct matches. Connected records may have different types or timestamps.
@@ -269,9 +258,10 @@ Direct matches rank by whole-field matches on contains conditions, then event ti
 
 ## Privacy-aware search walkthrough
 
-1. In the five-artifact demo case, open **Search**. Use **Process ID** `4820`, **Process log**, and **2 hops**. Leave the boxes under **Reveal sensitive fields in this search** unchecked, then select **Run search**.
-2. Expect **1 direct match**, **3 connected records**, **2 connected records need review**, and **1 outside this selection**. Expand **Network log**. Its **IP address** and **Port** both read **Hidden**.
-3. Check **Network addresses and ports** and run the same search. The network record shows `203.0.113.18:443`. Upload filenames stay masked.
+1. In the suspicious case, search **Process ID** `7924`, **Process log**, **1 hop**, leaving the reveal boxes clear.
+2. Expect one direct match and five connected records. Expand a network result. Its address and port are hidden.
+3. Check **Computer names, network addresses and ports** and rerun to see `203.0.113.77` and port `8443`.
+
 4. Open **Search history** beside **Run search**. Compare the two entries' **Sensitive fields shown** lines. Clear the checkbox and run again to return to the masked view.
 
 The privacy controls apply to the Investigation Search response and its history view. The Evidence and Graph tabs use the case's existing access checks. Search history keeps the supplied filters for replay by the same investigator, masks sensitive filter values in its responses, and records what was disclosed without copying the revealed values into the disclosure record. Entries created before the disclosure migration retain their saved queries and counts.
@@ -291,7 +281,7 @@ To create a separate Administrator account, run the following in the API termina
 
 An Administrator can access **GET /api/admin/users** and use **PATCH /api/admin/users/{user_id}/status** with `{"is_active": false}` to disable an Investigator. Setting it to true restores sign-in. The investigator must log in again to receive a new session.
 
-To run the full test suite, configure `FORENSICS_TEST_DATABASE_URL` with a dedicated PostgreSQL database named with a `forensic_test_` prefix. Use a separate database user that owns only the test database. The tests migrate that database and create synthetic accounts and cases there. Set the Neo4j connection variables to run the graph integration tests. The graph projection uses the test database's namespace. Expect 29 passing tests with both services configured.
+To run the full test suite, configure `FORENSICS_TEST_DATABASE_URL` with a dedicated PostgreSQL database named with a `forensic_test_` prefix. Use a separate database user that owns only the test database. The tests migrate that database and create synthetic accounts and cases there. Set the Neo4j connection variables to run the graph integration tests. The graph projection uses the test database's namespace. The database tests require the isolated test URL and test-controlled evidence keys.
 
 ## Docker and GitHub
 

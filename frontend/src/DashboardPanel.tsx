@@ -72,8 +72,7 @@ export default function DashboardPanel({ token, sessionExpired, openCase, openCa
 
       <div className="dashboard-layout">
         <section className="case-panel dashboard-cases" aria-labelledby="dashboard-recent">
-          <div className="dashboard-title"><h2 id="dashboard-recent">Recent investigations</h2>
-            <button type="button" onClick={() => openCases()}>All cases</button></div>
+          <h2 id="dashboard-recent">Recent investigations</h2>
           {data.recent_cases.length ? (
             <ul className="dashboard-list">{data.recent_cases.map((item) => (
               <li key={item.id}>
@@ -122,7 +121,7 @@ export default function DashboardPanel({ token, sessionExpired, openCase, openCa
             {Object.entries(integrityLabels).map(([status, label]) => (
               <div key={status}><dt>{label}</dt><dd data-integrity={status}>{count.format(data.integrity[status as keyof Summary["integrity"]] ?? 0)}</dd></div>
             ))}
-            <div><dt>Pending processing</dt><dd>{count.format(data.pending_uploads)}</dd></div>
+            {data.pending_uploads > 0 && <div><dt>Pending processing</dt><dd>{count.format(data.pending_uploads)}</dd></div>}
           </dl>
           <h2>Graph readiness</h2>
           {data.graph ? <dl className="dashboard-stat-list">

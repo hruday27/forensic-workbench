@@ -1,0 +1,10 @@
+{"Computer":"LAPTOP-OPS14","UtcTime":"2026-12-10 03:28:21.000","DestinationIp":"192.0.2.11","DestinationPort":443,"EventID":3,"ProcessGuid":"{db3fe9d1-0dcb-3a42-a956-f4b386cd6c23}","ProcessId":2428,"Protocol":"tcp"}
+{"Computer":"LAPTOP-OPS14","UtcTime":"2026-12-10 03:29:14.000","DestinationIp":"192.0.2.22","DestinationPort":443,"EventID":3,"ProcessGuid":"{7575b0c6-c812-1771-47e6-e14c0315c197}","ProcessId":3168,"Protocol":"tcp"}
+{"Computer":"LAPTOP-OPS14","UtcTime":"2026-12-10 03:31:06.000","DestinationIp":"192.0.2.34","DestinationPort":443,"EventID":3,"ProcessGuid":"{67a25d06-2e4c-fca9-4e68-951992b3f752}","ProcessId":3932,"Protocol":"tcp"}
+{"Computer":"LAPTOP-OPS14","UtcTime":"2026-12-10 03:35:21.000","DestinationIp":"10.10.4.12","DestinationPort":445,"EventID":3,"ProcessGuid":"{f7b760c6-94f4-51ec-4bcc-5eed5a266c22}","ProcessId":4216,"Protocol":"tcp"}
+{"Computer":"LAPTOP-OPS14","UtcTime":"2026-12-10 03:46:12.000","DestinationIp":"198.51.100.10","DestinationPort":443,"EventID":3,"ProcessGuid":"{7575b0c6-c812-1771-47e6-e14c0315c197}","ProcessId":3168,"Protocol":"tcp"}
+{"Computer":"LAPTOP-OPS14","UtcTime":"2026-12-10 04:14:26.000","DestinationIp":"10.10.4.5","DestinationPort":53,"EventID":3,"ProcessGuid":"{0a48a974-465c-60b5-4b9e-8a377a31e6fd}","ProcessId":1260,"Protocol":"tcp"}
+{"Computer":"LAPTOP-OPS14","UtcTime":"2026-12-10 04:22:19.000","DestinationIp":"198.51.100.32","DestinationPort":443,"EventID":3,"ProcessGuid":"{9b1a3eae-3a79-8bbe-e0bf-2d6e1276c253}","ProcessId":6040,"Protocol":"tcp"}
+{"Computer":"LAPTOP-OPS14","UtcTime":"2026-12-10 05:44:39.000","DestinationIp":"192.0.2.67","DestinationPort":443,"EventID":3,"ProcessGuid":"{b560da97-c4c2-40d8-9a1e-5f43b0f0f9e9}","ProcessId":1712,"Protocol":"tcp"}
+{"Computer":"LAPTOP-OPS14","UtcTime":"2026-12-10 06:13:05.000","DestinationIp":"203.0.113.77","DestinationPort":8443,"EventID":3,"ProcessGuid":"{1e703ab5-3ddf-5772-0151-a0c2bdaa5278}","ProcessId":7924,"Protocol":"tcp"}
+{"Computer":"LAPTOP-OPS14","UtcTime":"2026-12-10 06:15:05.000","DestinationIp":"203.0.113.77","DestinationPort":8443,"EventID":3,"ProcessGuid":"{1e703ab5-3ddf-5772-0151-a0c2bdaa5278}","ProcessId":7924,"Protocol":"tcp"}

@@ -3,7 +3,7 @@ from hashlib import sha256
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from neo4j.exceptions import DriverError, Neo4jError
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -13,12 +13,21 @@ from .audit_chain import audit_event
 from .auth import Authenticated
 from .cases import no_store, require_case
 from .database import DatabaseSession, database_url
-from .graph_rules import RULE_VERSION, Artifact, related
-from .graph_store import GraphConfigurationError, build_graph, graph_preview
+from .graph_rules import RelationshipKind, RULE_VERSION, Artifact, related
+from .graph_store import GraphConfigurationError, build_graph, graph_preview, graph_timeline
+from .evidence_parsing import ArtifactType
+from .preview_privacy import authorize_disclosure, protected_fields, protected_title
 from .models import EvidenceRecord, EvidenceUpload, EvidenceVerification, Investigation
 
 
 router = APIRouter(prefix="/api/cases/{case_id}/graph", tags=["Evidence graph"], dependencies=[Depends(no_store)])
+
+
+class ReviewSource(BaseModel):
+    id: UUID
+    upload_id: UUID
+    source_reference: str
+    timestamp: str
 
 
 class GraphNode(BaseModel):
@@ -31,13 +40,20 @@ class GraphNode(BaseModel):
     original_access_enabled: bool = False
     source_reference: str
     attributes: dict[str, str | int]
+    review: list[str] = Field(default_factory=list)
+    review_sources: list[ReviewSource] = Field(default_factory=list)
+
+    def mask(self):
+        self.title = protected_title(self.kind, self.attributes, self.source_reference)
+        self.upload_filename = None
+        self.attributes = protected_fields(self.attributes)
 
 
 class GraphLink(BaseModel):
     id: str
     source: UUID
     target: UUID
-    kind: Literal["saved_as", "executed_as", "opened_connection"]
+    kind: RelationshipKind
     confidence: Literal["source_linked", "inferred"]
     rule: str
     explanation: str
@@ -49,8 +65,20 @@ class GraphView(BaseModel):
     revision: str | None = None
     node_count: int = 0
     edge_count: int = 0
+    flagged_count: int = 0
     nodes: list[GraphNode] = Field(default_factory=list)
     links: list[GraphLink] = Field(default_factory=list)
+
+    def mask(self):
+        for node in self.nodes:
+            node.mask()
+        for link in self.links:
+            link.support = protected_fields(link.support)
+
+
+class TimelinePage(BaseModel):
+    total: int
+    items: list[GraphNode]
 
 
 def latest_verification_status(*, conclusive: bool = False):
@@ -89,11 +117,11 @@ def case_graph_key(case_id: UUID) -> str:
     return f"{database_url().database}/{case_id}"
 
 
-def read_graph(session: Session, case_id: UUID) -> GraphView:
+def read_graph(session: Session, case_id: UUID, center: UUID | None = None) -> GraphView:
     revision, count = signature(session.scalars(usable_records(case_id, EvidenceRecord.id)))
     if not count:
         return GraphView(state="empty")
-    data = graph_preview(case_graph_key(case_id), revision)
+    data = graph_preview(case_graph_key(case_id), revision, str(center) if center else None)
     current_revision, current_count = signature(session.scalars(usable_records(case_id, EvidenceRecord.id)))
     if revision != current_revision:
         return GraphView(state="stale" if current_count else "empty", node_count=current_count)
@@ -113,12 +141,41 @@ def read_graph(session: Session, case_id: UUID) -> GraphView:
 
 
 @router.get("", response_model=GraphView)
-def case_graph(case_id: UUID, principal: Authenticated, session: DatabaseSession) -> GraphView:
+def case_graph(case_id: UUID, principal: Authenticated, session: DatabaseSession,
+               reveal: bool = False, center: UUID | None = None) -> GraphView:
     require_case(session, case_id, principal.user.id)
     try:
-        return read_graph(session, case_id)
+        result = read_graph(session, case_id, center)
+        if reveal and result.state == "ready":
+            authorize_disclosure(session, principal, case_id, "graph.reveal")
+        else:
+            result.mask()
+        return result
     except (DriverError, Neo4jError, GraphConfigurationError):
         raise HTTPException(503, "The Neo4j graph store is unavailable.") from None
+
+
+@router.get("/timeline")
+def timeline(
+    case_id: UUID, principal: Authenticated, session: DatabaseSession, revision: str,
+    kind: ArtifactType | None = None, flagged: bool = False, reveal: bool = False,
+    offset: int = Query(0, ge=0), limit: int = Query(25, ge=1, le=100),
+) -> TimelinePage:
+    require_case(session, case_id, principal.user.id)
+    try:
+        page = graph_timeline(case_graph_key(case_id), revision, kind, flagged, offset, limit)
+    except (DriverError, Neo4jError, GraphConfigurationError):
+        raise HTTPException(503, "The Neo4j graph store is unavailable.") from None
+    current, _ = signature(session.scalars(usable_records(case_id, EvidenceRecord.id)))
+    if page is None or current != revision:
+        raise HTTPException(409, "The evidence changed. Rebuild the graph to refresh the timeline.")
+    result = TimelinePage.model_validate(page)
+    if reveal:
+        authorize_disclosure(session, principal, case_id, "timeline.reveal")
+    else:
+        for node in result.items:
+            node.mask()
+    return result
 
 
 @router.post("", response_model=GraphView)
@@ -137,6 +194,7 @@ def rebuild_case_graph(case_id: UUID, principal: Authenticated, session: Databas
     try:
         build_graph(case_graph_key(case_id), revision, artifacts, related(artifacts))
         result = read_graph(session, case_id)
+        result.mask()
         audit_event(session, "graph.build", "allowed", result.state, actor_id=principal.user.id, case_id=case_id)
         session.commit()
         return result

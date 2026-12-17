@@ -1,0 +1,8 @@
+{"Computer":"DESKTOP-ACCT07","UtcTime":"2026-12-10 03:28:21.000","DestinationIp":"192.0.2.11","DestinationPort":443,"EventID":3,"ProcessGuid":"{5caa8e64-e809-3b33-ff59-02777208997d}","ProcessId":2428,"Protocol":"tcp"}
+{"Computer":"DESKTOP-ACCT07","UtcTime":"2026-12-10 03:29:14.000","DestinationIp":"192.0.2.22","DestinationPort":443,"EventID":3,"ProcessGuid":"{97400f53-259f-2c2e-ed06-6b2970807c21}","ProcessId":3168,"Protocol":"tcp"}
+{"Computer":"DESKTOP-ACCT07","UtcTime":"2026-12-10 03:31:06.000","DestinationIp":"192.0.2.34","DestinationPort":443,"EventID":3,"ProcessGuid":"{bef5d43f-1336-0271-7079-c1372edda64d}","ProcessId":3932,"Protocol":"tcp"}
+{"Computer":"DESKTOP-ACCT07","UtcTime":"2026-12-10 03:35:21.000","DestinationIp":"10.10.4.12","DestinationPort":445,"EventID":3,"ProcessGuid":"{9fc432c4-4723-b52f-af21-44fc3da0a7a0}","ProcessId":4216,"Protocol":"tcp"}
+{"Computer":"DESKTOP-ACCT07","UtcTime":"2026-12-10 03:46:12.000","DestinationIp":"198.51.100.10","DestinationPort":443,"EventID":3,"ProcessGuid":"{97400f53-259f-2c2e-ed06-6b2970807c21}","ProcessId":3168,"Protocol":"tcp"}
+{"Computer":"DESKTOP-ACCT07","UtcTime":"2026-12-10 04:14:26.000","DestinationIp":"10.10.4.5","DestinationPort":53,"EventID":3,"ProcessGuid":"{c853a5c7-6b6b-b8d5-3f2f-566a67b2c937}","ProcessId":1260,"Protocol":"tcp"}
+{"Computer":"DESKTOP-ACCT07","UtcTime":"2026-12-10 04:22:19.000","DestinationIp":"198.51.100.32","DestinationPort":443,"EventID":3,"ProcessGuid":"{6c912267-e924-c484-4f9a-9f908884b6cf}","ProcessId":6040,"Protocol":"tcp"}
+{"Computer":"DESKTOP-ACCT07","UtcTime":"2026-12-10 05:44:39.000","DestinationIp":"192.0.2.67","DestinationPort":443,"EventID":3,"ProcessGuid":"{8373d083-a963-4abf-6168-a327008aacf5}","ProcessId":1712,"Protocol":"tcp"}

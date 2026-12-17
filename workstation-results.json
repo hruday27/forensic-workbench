@@ -1,0 +1,372 @@
+{
+  "utc": "2026-12-16T16:49:10.737654+00:00",
+  "testclient_search_repetitions": 7,
+  "volumes": [
+    {
+      "records": 120,
+      "labelled_edges": 70,
+      "observed_edges": 68,
+      "edges": {
+        "tp": 67,
+        "fp": 1,
+        "fn": 3,
+        "precision": 0.9852941176470589,
+        "recall": 0.9571428571428572,
+        "f1": 0.9710144927536232
+      },
+      "per_relationship": {
+        "created_file": {
+          "tp": 10,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "executed_as": {
+          "tp": 9,
+          "fp": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.9,
+          "f1": 0.9473684210526315
+        },
+        "opened_connection": {
+          "tp": 9,
+          "fp": 1,
+          "fn": 1,
+          "precision": 0.9,
+          "recall": 0.9,
+          "f1": 0.9
+        },
+        "recorded_event": {
+          "tp": 10,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "referred_download": {
+          "tp": 9,
+          "fp": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.9,
+          "f1": 0.9473684210526315
+        },
+        "saved_as": {
+          "tp": 10,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "started_process": {
+          "tp": 10,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "flagged_records": 9,
+      "selection": {
+        "0": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 7,
+          "precision": 1.0,
+          "recall": 0.125,
+          "f1": 0.2222222222222222
+        },
+        "3": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "protected_values": {
+        "masked": 0,
+        "revealed": 17
+      },
+      "upload_ms": 199.144,
+      "build_ms": 242.02,
+      "search": {
+        "0": {
+          "median_ms": 26.157,
+          "runs_ms": [
+            58.227,
+            26.059,
+            26.03,
+            28.29,
+            26.157,
+            30.735,
+            25.378
+          ]
+        },
+        "3": {
+          "median_ms": 86.435,
+          "runs_ms": [
+            91.607,
+            88.783,
+            109.198,
+            82.993,
+            78.026,
+            82.07,
+            86.435
+          ]
+        }
+      }
+    },
+    {
+      "records": 1200,
+      "labelled_edges": 700,
+      "observed_edges": 680,
+      "edges": {
+        "tp": 670,
+        "fp": 10,
+        "fn": 30,
+        "precision": 0.9852941176470589,
+        "recall": 0.9571428571428572,
+        "f1": 0.9710144927536232
+      },
+      "per_relationship": {
+        "created_file": {
+          "tp": 100,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "executed_as": {
+          "tp": 90,
+          "fp": 0,
+          "fn": 10,
+          "precision": 1.0,
+          "recall": 0.9,
+          "f1": 0.9473684210526315
+        },
+        "opened_connection": {
+          "tp": 90,
+          "fp": 10,
+          "fn": 10,
+          "precision": 0.9,
+          "recall": 0.9,
+          "f1": 0.9
+        },
+        "recorded_event": {
+          "tp": 100,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "referred_download": {
+          "tp": 90,
+          "fp": 0,
+          "fn": 10,
+          "precision": 1.0,
+          "recall": 0.9,
+          "f1": 0.9473684210526315
+        },
+        "saved_as": {
+          "tp": 100,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "started_process": {
+          "tp": 100,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "flagged_records": 90,
+      "selection": {
+        "0": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 7,
+          "precision": 1.0,
+          "recall": 0.125,
+          "f1": 0.2222222222222222
+        },
+        "3": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "protected_values": {
+        "masked": 0,
+        "revealed": 17
+      },
+      "upload_ms": 523.436,
+      "build_ms": 735.873,
+      "search": {
+        "0": {
+          "median_ms": 28.486,
+          "runs_ms": [
+            52.596,
+            29.624,
+            25.833,
+            30.068,
+            27.179,
+            28.486,
+            23.929
+          ]
+        },
+        "3": {
+          "median_ms": 100.942,
+          "runs_ms": [
+            96.65,
+            106.355,
+            111.481,
+            108.667,
+            100.942,
+            99.718,
+            68.782
+          ]
+        }
+      }
+    },
+    {
+      "records": 6000,
+      "labelled_edges": 3500,
+      "observed_edges": 3400,
+      "edges": {
+        "tp": 3350,
+        "fp": 50,
+        "fn": 150,
+        "precision": 0.9852941176470589,
+        "recall": 0.9571428571428572,
+        "f1": 0.9710144927536232
+      },
+      "per_relationship": {
+        "created_file": {
+          "tp": 500,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "executed_as": {
+          "tp": 450,
+          "fp": 0,
+          "fn": 50,
+          "precision": 1.0,
+          "recall": 0.9,
+          "f1": 0.9473684210526315
+        },
+        "opened_connection": {
+          "tp": 450,
+          "fp": 50,
+          "fn": 50,
+          "precision": 0.9,
+          "recall": 0.9,
+          "f1": 0.9
+        },
+        "recorded_event": {
+          "tp": 500,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "referred_download": {
+          "tp": 450,
+          "fp": 0,
+          "fn": 50,
+          "precision": 1.0,
+          "recall": 0.9,
+          "f1": 0.9473684210526315
+        },
+        "saved_as": {
+          "tp": 500,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "started_process": {
+          "tp": 500,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "flagged_records": 450,
+      "selection": {
+        "0": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 7,
+          "precision": 1.0,
+          "recall": 0.125,
+          "f1": 0.2222222222222222
+        },
+        "3": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "protected_values": {
+        "masked": 0,
+        "revealed": 17
+      },
+      "upload_ms": 1002.02,
+      "build_ms": 1777.896,
+      "search": {
+        "0": {
+          "median_ms": 26.61,
+          "runs_ms": [
+            55.548,
+            27.829,
+            26.365,
+            26.61,
+            26.231,
+            29.054,
+            24.963
+          ]
+        },
+        "3": {
+          "median_ms": 93.151,
+          "runs_ms": [
+            162.258,
+            96.263,
+            93.151,
+            85.369,
+            149.89,
+            87.303,
+            91.125
+          ]
+        }
+      }
+    }
+  ]
+}

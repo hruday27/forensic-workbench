@@ -103,16 +103,20 @@ export function IntegrityCheck({ url, headers, sessionExpired, revision, checked
           {pending ? "Verifying…" : "Verify integrity"}
         </button>
       </div>
+      <p className="ui-help">Verify that the stored copy matches the file you uploaded.</p>
       {encryption && (
-        <dl className="graph-fields evidence-protection" aria-label="Encryption and keys">
-          <div><dt>Original encryption</dt><dd>{encryption.cipher}</dd></div>
-          <div><dt>Key wrapping</dt><dd>{encryption.key_wrap}</dd></div>
-          <div>
-            <dt>Stored wrapping key</dt>
-            <dd>{encryption.stored_key_id ? <code>{encryption.stored_key_id}</code> : "Stored original unavailable"}</dd>
-          </div>
-          <div><dt>Active wrapping key</dt><dd>{encryption.active_key_id ? <code>{encryption.active_key_id}</code> : "Unavailable"}</dd></div>
-        </dl>
+        <details className="detail-disclosure">
+          <summary>Encryption and key details</summary>
+          <dl className="graph-fields evidence-protection" aria-label="Encryption and keys">
+            <div><dt>Original encryption</dt><dd>{encryption.cipher}</dd></div>
+            <div><dt>Key wrapping</dt><dd>{encryption.key_wrap}</dd></div>
+            <div>
+              <dt>Stored wrapping key</dt>
+              <dd>{encryption.stored_key_id ? <code>{encryption.stored_key_id}</code> : "Stored original unavailable"}</dd>
+            </div>
+            <div><dt>Active wrapping key</dt><dd>{encryption.active_key_id ? <code>{encryption.active_key_id}</code> : "Unavailable"}</dd></div>
+          </dl>
+        </details>
       )}
       {encryption?.stored_key_id && !encryption.stored_key_available && <p className="account-error">The stored wrapping key is unavailable.</p>}
       {error && <p className="account-error" role="alert">{error}</p>}

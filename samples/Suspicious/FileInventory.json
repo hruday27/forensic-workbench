@@ -1,0 +1,134 @@
+[
+  {
+    "Computer": "LAPTOP-OPS14",
+    "UtcTime": "2026-12-10 03:34:12.000",
+    "EventID": 11,
+    "File_Id": "FRN-8104",
+    "ProcessGuid": "{d05f4f37-c716-ecd1-f76a-ff246cdd9b02}",
+    "ProcessId": 3104,
+    "ProviderName": "Microsoft-Windows-Sysmon",
+    "SHA256": "d767d7bcea16cbb921f90f286ae4a46aace839c2ba2d4dc8a1f7031ef5863d87",
+    "TargetFilename": "C:\\Users\\Arjun\\Downloads\\Financial Sample.xlsx"
+  },
+  {
+    "Computer": "LAPTOP-OPS14",
+    "UtcTime": "2026-12-10 03:47:02.000",
+    "EventID": 11,
+    "File_Id": "FRN-8123",
+    "ProcessGuid": "{d05f4f37-c716-ecd1-f76a-ff246cdd9b02}",
+    "ProcessId": 3104,
+    "ProviderName": "Microsoft-Windows-Sysmon",
+    "SHA256": "59db376a885448372281f372ed7a796a26a9b9a20b46e0624853ae8927aaf6a1",
+    "TargetFilename": "C:\\Users\\Arjun\\Downloads\\wai-pageauth.pdf"
+  },
+  {
+    "Computer": "LAPTOP-OPS14",
+    "UtcTime": "2026-12-10 04:08:57.000",
+    "EventID": 11,
+    "File_Id": "FRN-8317",
+    "ProcessGuid": "{d05f4f37-c716-ecd1-f76a-ff246cdd9b02}",
+    "ProcessId": 3104,
+    "ProviderName": "Microsoft-Windows-Sysmon",
+    "SHA256": "3a7a32e1c3228ca53a11d9a0135bfc5ff6846e9ed8d8f5b01e81bca7300554f9",
+    "TargetFilename": "C:\\Users\\Arjun\\Downloads\\Golden_Gate_Bridge.jpg"
+  },
+  {
+    "Computer": "LAPTOP-OPS14",
+    "UtcTime": "2026-12-10 04:21:15.000",
+    "EventID": 11,
+    "File_Id": "",
+    "ProcessGuid": "{d05f4f37-c716-ecd1-f76a-ff246cdd9b02}",
+    "ProcessId": 3104,
+    "ProviderName": "Microsoft-Windows-Sysmon",
+    "SHA256": "24d8d92e6c28da6da0b2d43ab6b86c0be7edd8c73f7ddd3aabb0c7b13848de91",
+    "TargetFilename": "C:\\Users\\Arjun\\Downloads\\Firefox Installer.exe"
+  },
+  {
+    "Computer": "LAPTOP-OPS14",
+    "UtcTime": "2026-12-10 05:18:33.000",
+    "EventID": 11,
+    "File_Id": "FRN-8610",
+    "ProcessGuid": "{d05f4f37-c716-ecd1-f76a-ff246cdd9b02}",
+    "ProcessId": 3104,
+    "ProviderName": "Microsoft-Windows-Sysmon",
+    "SHA256": "f92d30f8a8b4c6e4be30916d8ab0c24ed9f07a7eaef296595d8b4c34ead19f62",
+    "TargetFilename": "C:\\Users\\Arjun\\Downloads\\2014_apple_stock.csv"
+  },
+  {
+    "Computer": "LAPTOP-OPS14",
+    "UtcTime": "2026-12-10 05:30:17.000",
+    "EventID": "",
+    "File_Id": "",
+    "ProcessGuid": "",
+    "ProcessId": "",
+    "ProviderName": "",
+    "SHA256": "823e7818c060a4f0a4328457aeed896924b2c5e3020fed33fb728bc2a11a0866",
+    "TargetFilename": "C:\\Users\\Arjun\\Documents\\Minutes.txt"
+  },
+  {
+    "Computer": "LAPTOP-OPS14",
+    "UtcTime": "2026-12-10 05:30:17.000",
+    "EventID": "",
+    "File_Id": "",
+    "ProcessGuid": "",
+    "ProcessId": "",
+    "ProviderName": "",
+    "SHA256": "fa64a688956e92bc93e74938006222df3ad9b957f8216f2b1ec2e068fcdeabde",
+    "TargetFilename": "C:\\Users\\Arjun\\Documents\\Roster.xlsx"
+  },
+  {
+    "Computer": "LAPTOP-OPS14",
+    "UtcTime": "2026-12-10 05:30:17.000",
+    "EventID": "",
+    "File_Id": "",
+    "ProcessGuid": "",
+    "ProcessId": "",
+    "ProviderName": "",
+    "SHA256": "2724672a0cd46368801810f98b2d03d202d9fb6c37154de19d3dde1f4f4ca516",
+    "TargetFilename": "C:\\Users\\Arjun\\Documents\\Budget-Q4.xlsx"
+  },
+  {
+    "Computer": "LAPTOP-OPS14",
+    "UtcTime": "2026-12-10 05:30:17.000",
+    "EventID": "",
+    "File_Id": "",
+    "ProcessGuid": "",
+    "ProcessId": "",
+    "ProviderName": "",
+    "SHA256": "c6645e2b6412c03f738d54efe0e37ad0af7ac7608d7443b433549973d640d62c",
+    "TargetFilename": "C:\\Users\\Arjun\\Documents\\Planning.docx"
+  },
+  {
+    "Computer": "LAPTOP-OPS14",
+    "UtcTime": "2026-12-10 05:30:17.000",
+    "EventID": "",
+    "File_Id": "",
+    "ProcessGuid": "",
+    "ProcessId": "",
+    "ProviderName": "",
+    "SHA256": "d61735013d137e9e7f7add6ca9b98f2514e2b3e0832e9b68bae5abf36e819479",
+    "TargetFilename": "C:\\Users\\Arjun\\Documents\\Receipt.pdf"
+  },
+  {
+    "Computer": "LAPTOP-OPS14",
+    "UtcTime": "2026-12-10 06:12:42.000",
+    "EventID": 11,
+    "File_Id": "FRN-9481",
+    "ProcessGuid": "{d05f4f37-c716-ecd1-f76a-ff246cdd9b02}",
+    "ProcessId": 3104,
+    "ProviderName": "Microsoft-Windows-Sysmon",
+    "SHA256": "c4763b7da414b765033bf85f1cfbf3fde9c0e4fdb388c537ef970ab3d20fe9a8",
+    "TargetFilename": "C:\\Users\\Arjun\\Downloads\\Payroll-Statement.pdf.exe"
+  },
+  {
+    "Computer": "LAPTOP-OPS14",
+    "UtcTime": "2026-12-10 06:13:12.000",
+    "EventID": 11,
+    "File_Id": "FRN-9484",
+    "ProcessGuid": "{1e703ab5-3ddf-5772-0151-a0c2bdaa5278}",
+    "ProcessId": 7924,
+    "ProviderName": "Microsoft-Windows-Sysmon",
+    "SHA256": "a1bd01e243bbe64c58dee85bd184f14a9b5d5072b24c71659b57058aa7f6b612",
+    "TargetFilename": "C:\\Users\\Arjun\\AppData\\Local\\Temp\\session-cache.dat"
+  }
+]

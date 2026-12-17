@@ -34,6 +34,10 @@ export const evidenceTypes = {
 };
 
 export const relationshipNames = {
+  referred_download: "Referred download",
+  started_process: "Started process",
+  recorded_event: "Referenced in event",
+  created_file: "Created file",
   saved_as: "Saved as",
   executed_as: "Ran as",
   opened_connection: "Opened connection",

@@ -69,7 +69,8 @@ export function OriginalAccessPanel({ url, filename, headers, sessionExpired, ch
         const response = await request(`${url}/original`, { ...options, method: "POST" }, 20000);
         const blob = await response.blob();
         if (controller.signal.aborted) return;
-        startDownload(blob, filename);
+        const original = response.headers.get("Content-Disposition")?.split("filename*=UTF-8''")[1];
+        startDownload(blob, original ? decodeURIComponent(original) : filename);
         setNotice("Original verified. Download started.");
         checked();
       }
@@ -106,7 +107,12 @@ export function OriginalAccessPanel({ url, filename, headers, sessionExpired, ch
       {details && (
         <>
           <p className="original-policy">
-            {details.enabled ? "Allowed for case investigators" : "Restricted"} 
+            <strong>{details.enabled ? "Allowed for case investigators" : "Restricted"}</strong>
+          </p>
+          <p className="ui-help original-access-help">
+            {details.enabled ? "The app verifies the original before releasing the download."
+              : details.can_manage ? "Allow downloads here when case investigators need a copy of the original."
+                : "The case owner controls permission to download the original."}
           </p>
           <div className="case-actions">
             {details.can_manage && (

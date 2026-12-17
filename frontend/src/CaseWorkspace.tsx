@@ -224,9 +224,12 @@ export function CaseWorkspace({
   const record = editor?.kind === "edit" ? editor.record : undefined;
 
   return (
-    <main className="case-workspace">
+    <div className="case-workspace">
       <header className="workspace-bar">
-        <a href="/" className="workspace-brand">{projectTitle}</a>
+        <a href="/" className="workspace-brand" title={projectTitle}>
+          <span className="brand-mark" aria-hidden="true">FW</span>
+          <span>Forensic Workbench</span>
+        </a>
         <div className="workspace-identity">
           <div><strong>{displayName}</strong><span>{email} · {role}</span></div>
           <button type="button" onClick={signOut} disabled={signingOut || saving}>
@@ -234,37 +237,39 @@ export function CaseWorkspace({
           </button>
         </div>
       </header>
-      <div className="workspace-frame">
+      <nav className="workspace-nav" aria-label="Workbench navigation">
+        <button type="button" aria-current={showDashboard && !showAdmin ? "page" : undefined}
+          disabled={saving} onClick={() => {
+            openEditor(undefined);
+            setShowAdmin(false);
+            setShowDashboard(true);
+          }}>Dashboard</button>
+        {!showAdmin && <>
+          <button type="button" aria-current={!showDashboard && tab === "overview" ? "page" : undefined}
+            disabled={saving} onClick={() => openCases()}>Cases</button>
+          <button type="button" aria-current={!showDashboard && tab === "evidence" ? "page" : undefined}
+            disabled={saving} onClick={() => openView("evidence")}>
+            {canCreate ? "Evidence uploads" : "Evidence"}
+          </button>
+          <button type="button" aria-current={!showDashboard && tab === "graph" ? "page" : undefined}
+            disabled={saving} onClick={() => openView("graph")}>Evidence graph</button>
+          <button type="button" aria-current={!showDashboard && tab === "search" ? "page" : undefined}
+            disabled={saving} onClick={() => openView("search")}>Investigation search</button>
+        </>}
+        {canAdminister && <button type="button" aria-current={showAdmin ? "page" : undefined}
+          disabled={saving} onClick={() => {
+            openEditor(undefined);
+            setShowAdmin(true);
+          }}>Administration</button>}
+      </nav>
+      <main className="workspace-frame">
         <div className="workspace-heading">
           <h1>{showAdmin ? "Administration" : showDashboard ? "Dashboard" : "Investigations"}</h1>
-          <div className="case-actions">
-            {canAdminister && <button type="button" disabled={saving} onClick={() => {
-              openEditor(undefined);
-              if (showAdmin) setShowDashboard(true);
-              setShowAdmin(!showAdmin);
-            }}>{showAdmin ? "Dashboard" : "Administration"}</button>}
-            {!showAdmin && <>
-            <button type="button" disabled={saving} onClick={() => {
+          {canCreate && !showAdmin && <button className="case-primary" type="button" disabled={saving}
+            onClick={() => {
               if (showDashboard) openCases();
-              else {
-                openEditor(undefined);
-                setShowDashboard(true);
-              }
-            }}>{showDashboard ? "Cases" : "Dashboard"}</button>
-            {canCreate && <button type="button" disabled={saving}
-              onClick={() => {
-                if (showDashboard) openCases();
-                openEditor({ kind: "new" });
-              }}>New case</button>}
-            <button type="button" disabled={saving} onClick={() => openView("evidence")}>
-              {canCreate ? "Evidence uploads" : "Evidence"}
-            </button>
-            <button type="button" className="case-primary" disabled={saving} onClick={() => openView("graph")}>
-              Evidence graph
-            </button>
-            <button type="button" disabled={saving} onClick={() => openView("search")}>Investigation search</button>
-            </>}
-          </div>
+              openEditor({ kind: "new" });
+            }}>New case</button>}
         </div>
         {signOutError && <p className="account-error" role="alert">{signOutError}</p>}
         {showAdmin ? (
@@ -277,6 +282,7 @@ export function CaseWorkspace({
           </Suspense>
         ) : <div className="case-grid">
           <section className="case-panel case-list" aria-label="Case list">
+            <h2>Cases</h2>
             <form className="case-filters" onSubmit={(event) => {
               event.preventDefault();
               setFilters({ query: query.trim(), status, offset: 0 });
@@ -379,7 +385,7 @@ export function CaseWorkspace({
                   {tab === "graph" ? (
                     <Suspense fallback={<p className="case-empty graph-message" role="status">Loading graph view…</p>}>
                       <GraphPanel key={detail.value.record.id} caseId={detail.value.record.id} token={token}
-                        canUpload={canCreate} sessionExpired={sessionExpired} />
+                        canUpload={canCreate} sessionExpired={sessionExpired} openEvidence={() => setTab("evidence")} />
                     </Suspense>
                   ) : tab === "evidence" ? (
                     <EvidencePanel key={detail.value.record.id} caseId={detail.value.record.id} token={token}
@@ -434,7 +440,7 @@ export function CaseWorkspace({
             )}
           </section>
         </div>}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

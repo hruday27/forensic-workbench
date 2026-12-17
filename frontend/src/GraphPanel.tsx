@@ -3,8 +3,9 @@ import { Background, Controls, MarkerType, Position, ReactFlow, type Edge, type 
 import "@xyflow/react/dist/style.css";
 import { ApiError, errorMessage, request, type Load } from "./api";
 import { relationshipNames } from "./project";
-import { neighborhood, shortestPath } from "./graphExploration";
+import { graphLayers, neighborhood, shortestPath } from "./graphExploration";
 import { formatIst } from "./time";
+import { CaseTimeline } from "./CaseTimeline";
 
 const artifactKinds: Record<string, string> = {
   browser_history: "Browser history", download: "Download", file_metadata: "File",
@@ -12,16 +13,18 @@ const artifactKinds: Record<string, string> = {
 };
 const relationshipKinds: Record<string, string> = relationshipNames;
 const relationshipOrder = Object.keys(relationshipKinds);
-const demoFiles = [
-  ["invoice-downloads.csv", "download"],
-  ["invoice-file-metadata.json", "file_metadata"],
-  ["invoice-process.csv", "process_log"],
-  ["invoice-network.log", "network_log"],
-] as const;
 
 type Fields = Record<string, string | number>;
 type Artifact = {
   id: string;
+  upload_id: string;
+  review: string[];
+  review_sources: {
+    id: string;
+    upload_id: string;
+    source_reference: string;
+    timestamp: string;
+  }[];
   kind: string;
   title: string;
   upload_filename?: string | null;
@@ -45,13 +48,15 @@ type Graph = {
   revision: string | null;
   node_count: number;
   edge_count: number;
+  flagged_count: number;
   nodes: Artifact[];
   links: Relationship[];
 };
-type GraphProps = { caseId: string; token: string; canUpload: boolean; sessionExpired: () => void };
+type GraphProps = { caseId: string; token: string; canUpload: boolean; sessionExpired: () => void; openEvidence: () => void };
 type Selection = { kind: "node" | "link"; id: string };
 
-const timestampFields = new Set(["timestamp", "download_time", "file_time", "process_time", "connection_time"]);
+const timestampFields = new Set(["timestamp", "download_time", "file_time", "process_time", "connection_time",
+  "visit_time", "parent_time", "event_time", "child_time", "process_start", "parent_start"]);
 
 function FieldList({ fields }: { fields: Fields }) {
   return <dl className="graph-fields">{Object.entries(fields).map(([field, value]) => (
@@ -60,6 +65,27 @@ function FieldList({ fields }: { fields: Fields }) {
       <dd>{timestampFields.has(field) && typeof value === "string" ? formatIst(value) : value}</dd>
     </div>
   ))}</dl>;
+}
+
+function GraphLegend() {
+  return (
+    <aside className="graph-key" aria-labelledby="graph-key-heading">
+      <h4 id="graph-key-heading">Graph legend</h4>
+      <ul className="graph-key-types" aria-label="Record types">
+        {Object.entries(artifactKinds).map(([kind, label]) => (
+          <li key={kind}><span className={`graph-key-box graph-kind-${kind}`} aria-hidden="true" />{label}</li>
+        ))}
+      </ul>
+      <ul className="graph-key-links" aria-label="Arrows and highlights">
+        <li><span className="graph-key-arrow" aria-hidden="true" /> <span><strong>Source-linked</strong> · Shared ID</span></li>
+        <li><span className="graph-key-arrow" data-line="dashed" aria-hidden="true" /> <span><strong>Inferred</strong> · Matching clues</span></li>
+        <li><span className="graph-key-arrow" data-line="path" aria-hidden="true" /> <span><strong>Traced path</strong> · Route between boxes</span></li>
+        <li><span className="graph-key-box" data-outline="match" aria-hidden="true" /> <span><strong>Find match</strong> · Amber outline</span></li>
+        <li><span className="graph-key-box" data-outline="selected" aria-hidden="true" /> <span><strong>Selected box</strong> · Dark outline</span></li>
+        <li><b className="graph-flag" aria-hidden="true">!</b><span><strong>Flagged</strong> · Review the source</span></li>
+      </ul>
+    </aside>
+  );
 }
 
 function RelationshipEndpoint({ label, artifact, inspect }: {
@@ -119,34 +145,36 @@ function GraphCanvas({ graph, matches, pathNodes, pathEdges, selected, inspectNo
   }, []);
 
   const { nodes, edges } = useMemo(() => {
-    const present = Object.keys(artifactKinds).filter((kind) => graph.nodes.some((node) => node.kind === kind));
-    const laneCounts = new Map<string, number>();
+    const positions = graphLayers(graph.nodes.map((node) => node.id), graph.links);
+    const downwards = vertical && !Array.from(positions.values()).some(({ row }) => Math.abs(row) > 0.5);
     const nodes: Node[] = graph.nodes.map((node) => {
-      const lane = Math.max(0, present.indexOf(node.kind));
-      const row = laneCounts.get(node.kind) ?? 0;
-      laneCounts.set(node.kind, row + 1);
+      const { lane, row } = positions.get(node.id)!;
       return {
         id: node.id,
-        position: vertical ? { x: row * 200, y: lane * 118 } : { x: lane * 192, y: row * 110 },
-        sourcePosition: vertical ? Position.Bottom : Position.Right,
-        targetPosition: vertical ? Position.Top : Position.Left,
+        position: downwards ? { x: row * 190, y: lane * 140 } : { x: lane * 235, y: row * 102 },
+        sourcePosition: downwards ? Position.Bottom : Position.Right,
+        targetPosition: downwards ? Position.Top : Position.Left,
         className: [
           "evidence-graph-node", `graph-kind-${node.kind}`, matches.has(node.id) && "graph-match",
           pathNodes.has(node.id) && "graph-on-path", selected?.kind === "node" && selected.id === node.id && "graph-inspected",
         ].filter(Boolean).join(" "),
-        data: { label: <><span>{artifactKinds[node.kind] ?? node.kind}</span><strong>{node.title}</strong></> },
+        data: { label: <><span>{node.review.length > 0 && <b className="graph-flag" aria-label="Flagged">!</b>}
+          {artifactKinds[node.kind] ?? node.kind}</span><strong title={node.title}>{node.title}</strong></> },
         ariaLabel: `${artifactKinds[node.kind] ?? node.kind} ${node.title}${matches.has(node.id) ? ", search match" : ""}`,
       };
     });
     const edges: Edge[] = graph.links.map((link) => {
       const inferred = link.confidence === "inferred";
       const onPath = pathEdges.has(link.id);
+      const adjacent = selected?.kind === "node" && (selected.id === link.source || selected.id === link.target);
+      const dimmed = selected?.kind === "node" && !adjacent && !onPath;
       const inspected = selected?.kind === "link" && selected.id === link.id;
-      const color = onPath ? "#79e4c4" : inferred ? "#f0c175" : "#9dc7ff";
+      const color = onPath ? "#176449" : inferred ? "#8c4a09" : "#263e5d";
       return {
-        id: link.id, source: link.source, target: link.target, type: "smoothstep",
-        markerEnd: { type: MarkerType.ArrowClosed, color },
-        style: { stroke: color, strokeWidth: onPath || inspected ? 4 : 2, strokeDasharray: inferred ? "6 4" : undefined },
+        id: link.id, source: link.source, target: link.target, type: "default",
+        markerEnd: { type: MarkerType.ArrowClosed, color, markerUnits: "userSpaceOnUse", width: 18, height: 18 },
+        style: { stroke: color, opacity: dimmed ? 0.22 : 1, strokeWidth: onPath || inspected || adjacent ? 4 : 2.5,
+          strokeDasharray: inferred ? "7 4" : undefined },
         ariaLabel: relationshipKinds[link.kind],
       };
     });
@@ -155,24 +183,35 @@ function GraphCanvas({ graph, matches, pathNodes, pathEdges, selected, inspectNo
 
   return (
     <div ref={canvas} className="evidence-graph-canvas" aria-label="Interactive evidence graph">
-      {bounds && <ReactFlow nodes={nodes} edges={edges} colorMode="dark" onInit={setFlow}
+      {bounds && <ReactFlow nodes={nodes} edges={edges} colorMode="light" onInit={setFlow}
         width={bounds.width} height={bounds.height} style={{ width: bounds.width, height: bounds.height }}
         fitView fitViewOptions={{ padding: 0.12, maxZoom: 1.2 }} minZoom={0.12} maxZoom={2.2}
         nodesDraggable={false} nodesConnectable={false} deleteKeyCode={null}
         onNodeClick={(_, node) => inspectNode(node.id)} onEdgeClick={(_, edge) => inspectEdge(edge.id)}>
-        <Background gap={18} size={1} color="#304762" />
+        <Background gap={18} size={1} color="#cdd4cc" />
         <Controls showInteractive={false} />
       </ReactFlow>}
     </div>
   );
 }
 
-function GraphExplorer({ graph, investigator }: { graph: Graph; investigator: boolean }) {
+type ExplorerProps = {
+  graph: Graph; investigator: boolean; center?: string; reveal: boolean; url: string;
+  headers: Record<string, string>; sessionExpired: () => void; loadCenter: (id: string) => void;
+};
+
+function GraphExplorer({ graph, investigator, center, reveal, url, headers, sessionExpired, loadCenter }: ExplorerProps) {
+  const canvasAnchor = useRef<HTMLDivElement>(null);
+  const initial = center ?? (graph.nodes.length > 18 && graph.links.length
+    ? (graph.nodes.find((node) => node.review.length > 0) ?? graph.nodes[0]).id : undefined);
   const [artifactType, setArtifactType] = useState("");
   const [relationshipType, setRelationshipType] = useState("");
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<Selection>();
-  const [focus, setFocus] = useState<string>();
+  const [selected, setSelected] = useState<Selection | undefined>(initial ? { kind: "node", id: initial } : undefined);
+  const [focus, setFocus] = useState<string | undefined>(initial);
+  useEffect(() => {
+    if (center) canvasAnchor.current?.scrollIntoView({ block: "nearest" });
+  }, [center]);
   const [depth, setDepth] = useState(1);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -197,10 +236,10 @@ function GraphExplorer({ graph, investigator }: { graph: Graph; investigator: bo
   const nodeIndex = useMemo(() => new Map(view.nodes.map((node) => [node.id, node])), [view.nodes]);
   const linkIndex = useMemo(() => new Map(view.links.map((link) => [link.id, link])), [view.links]);
   const term = query.trim().toLowerCase();
-  const matches = useMemo(() => new Set(term ? view.nodes.filter((node) =>
+  const matches = useMemo(() => new Set(term ? graph.nodes.filter((node) =>
     [node.title, node.upload_filename, node.upload_sha256, ...Object.values(node.attributes)]
       .some((value) => String(value ?? "").toLowerCase().includes(term)),
-  ).map((node) => node.id) : []), [term, view.nodes]);
+  ).map((node) => node.id) : []), [term, graph.nodes]);
   const path = useMemo(() => traced ? shortestPath(view.links, start, end) : undefined, [traced, view.links, start, end]);
   const pathNodes = useMemo(() => new Set(path?.flatMap((step) => [step.from, step.to])), [path]);
   const pathEdges = useMemo(() => new Set(path?.map((step) => step.edgeId)), [path]);
@@ -213,7 +252,7 @@ function GraphExplorer({ graph, investigator }: { graph: Graph; investigator: bo
   const targetNode = pickedLink && nodeIndex.get(pickedLink.target);
   const inspectNode = (id: string) => setSelected({ kind: "node", id });
   const inspectEdge = (id: string) => setSelected({ kind: "link", id });
-  const artifactLabel = (node: Artifact) => `${artifactKinds[node.kind] ?? node.kind} · ${node.title}`;
+  const artifactLabel = (node: Artifact) => `${artifactKinds[node.kind] ?? node.kind} · ${node.title} · ${node.upload_id.slice(0, 8)} · ${node.source_reference}`;
 
   function clearPath() {
     setStart("");
@@ -232,43 +271,86 @@ function GraphExplorer({ graph, investigator }: { graph: Graph; investigator: bo
     setViewReset((value) => value + 1);
   }
 
+  function showConnections(id: string) {
+    if (graph.node_count > graph.nodes.length && center !== id) {
+      loadCenter(id);
+      return;
+    }
+    resetFilters();
+    setFocus(id);
+    inspectNode(id);
+    requestAnimationFrame(() => canvasAnchor.current?.scrollIntoView({ block: "nearest" }));
+  }
+
   return (
     <>
-      <p className="graph-count" role="status">{graph.node_count} {graph.node_count === 1 ? "artifact" : "artifacts"} · {graph.edge_count} {graph.edge_count === 1 ? "relationship" : "relationships"}</p>
-      {graph.nodes.length < graph.node_count && <p className="case-empty graph-message">Exploring {graph.nodes.length} artifacts from this graph.</p>}
-      <div className="graph-tools" role="group" aria-label="Graph filters">
-        <div className="graph-field">
-          <label htmlFor="graph-artifact-type">Artifact type</label>
-          <select id="graph-artifact-type" value={artifactType} onChange={(event) => {
-            setArtifactType(event.target.value); setFocus(undefined); setSelected(undefined); clearPath();
-          }}>
-            <option value="">All artifacts</option>
-            {Object.entries(artifactKinds).filter(([kind]) => graph.nodes.some((node) => node.kind === kind))
-              .map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
-          </select>
+      <CaseTimeline url={url} headers={headers} revision={graph.revision!} reveal={reveal}
+        flaggedCount={graph.flagged_count} inspect={showConnections} sessionExpired={sessionExpired} />
+      <div className="graph-guide">
+        <div>
+          <p className="graph-count" role="status">{graph.node_count} {graph.node_count === 1 ? "artifact" : "artifacts"} · {graph.edge_count} {graph.edge_count === 1 ? "relationship" : "relationships"}</p>
+          <p className="ui-help">A box is one evidence record. An arrow links two records. Select either to see its details below the graph.</p>
+          {graph.nodes.length < graph.node_count && <p className="ui-help graph-message">Preview of {graph.nodes.length} of {graph.node_count} records. Use Timeline to focus on any record in this case.</p>}
+          {graph.nodes.length > 8 && <div className="artifact-groups" aria-label="Grouped records">
+            {Object.entries(artifactKinds).map(([kind, label]) => {
+              const group = graph.nodes.filter((node) => node.kind === kind);
+              return group.length > 0 && <details key={kind} className={`graph-kind-${kind}`}>
+                <summary>{label} · {group.length}</summary>
+                {group.map((item) => <button key={item.id} type="button" onClick={() => showConnections(item.id)}>
+                  {item.review.length > 0 && <b className="graph-flag">!</b>}{item.title} · {item.source_reference}
+                </button>)}
+              </details>;
+            })}
+          </div>}
+          <div className="graph-tools" role="group" aria-label="Graph filters">
+            <div className="graph-field">
+              <label htmlFor="graph-artifact-type">Artifact type</label>
+              <select id="graph-artifact-type" value={artifactType} onChange={(event) => {
+                setArtifactType(event.target.value); setFocus(undefined); setSelected(undefined); clearPath();
+              }}>
+                <option value="">All artifacts</option>
+                {Object.entries(artifactKinds).filter(([kind]) => graph.nodes.some((node) => node.kind === kind))
+                  .map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
+              </select>
+            </div>
+            <div className="graph-field">
+              <label htmlFor="graph-relationship-type">Relationship type</label>
+              <select id="graph-relationship-type" value={relationshipType} onChange={(event) => {
+                setRelationshipType(event.target.value); setFocus(undefined); setSelected(undefined); clearPath();
+              }}>
+                <option value="">All links</option>
+                {Object.entries(relationshipKinds).filter(([kind]) => graph.links.some((link) => link.kind === kind))
+                  .map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
+              </select>
+            </div>
+            <div className="graph-field">
+              <label htmlFor="graph-find">Find in graph</label>
+              <input id="graph-find" type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+                placeholder="Find a record" maxLength={255} />
+            </div>
+            <button type="button" onClick={resetFilters}>Reset graph view</button>
+          </div>
+          {(artifactType || relationshipType || focus || term) && (
+            <p className="graph-view-status" role="status">
+              Showing {view.nodes.length} {view.nodes.length === 1 ? "artifact" : "artifacts"} · {view.links.length} {view.links.length === 1 ? "relationship" : "relationships"}
+              {term && ` · ${matches.size} ${matches.size === 1 ? "match" : "matches"} in preview`}
+            </p>
+          )}
+          {term && matches.size > 0 && (
+            <div className="graph-field">
+              <label htmlFor="focus-match">Focus on a matching record</label>
+              <select id="focus-match" value={focus && matches.has(focus) ? focus : ""} onChange={(event) => {
+                showConnections(event.target.value);
+              }}>
+                <option value="" disabled>Choose a record to see its connections</option>
+                {graph.nodes.filter((node) => matches.has(node.id)).map((node) =>
+                  <option key={node.id} value={node.id}>{artifactLabel(node)}</option>)}
+              </select>
+            </div>
+          )}
         </div>
-        <div className="graph-field">
-          <label htmlFor="graph-relationship-type">Relationship type</label>
-          <select id="graph-relationship-type" value={relationshipType} onChange={(event) => {
-            setRelationshipType(event.target.value); setFocus(undefined); setSelected(undefined); clearPath();
-          }}>
-            <option value="">All links</option>
-            {Object.entries(relationshipKinds).filter(([kind]) => graph.links.some((link) => link.kind === kind))
-              .map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
-          </select>
-        </div>
-        <div className="graph-field">
-          <label htmlFor="graph-find">Find in graph</label>
-          <input id="graph-find" type="search" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={255} />
-        </div>
-        <button type="button" onClick={resetFilters}>Reset graph view</button>
+        <GraphLegend />
       </div>
-      {(artifactType || relationshipType || focus || term) && (
-        <p className="graph-view-status" role="status">
-          Showing {view.nodes.length} {view.nodes.length === 1 ? "artifact" : "artifacts"} · {view.links.length} {view.links.length === 1 ? "relationship" : "relationships"}
-          {term && ` · ${matches.size} highlighted ${matches.size === 1 ? "match" : "matches"}`}
-        </p>
-      )}
       {focus && (
         <div className="case-actions graph-focus">
           <span>Neighborhood of {nodeIndex.get(focus)?.title}</span>
@@ -280,57 +362,23 @@ function GraphExplorer({ graph, investigator }: { graph: Graph; investigator: bo
           <button type="button" onClick={() => { setFocus(undefined); clearPath(); }}>Clear neighborhood</button>
         </div>
       )}
+      <div ref={canvasAnchor}>
       {view.nodes.length ? (
         <GraphCanvas key={viewReset} graph={view} matches={matches} pathNodes={pathNodes} pathEdges={pathEdges}
           selected={selected} inspectNode={inspectNode} inspectEdge={inspectEdge} />
       ) : <p className="case-empty graph-message">No artifacts in this view. Reset or adjust the filters.</p>}
-      {view.links.length > 0 && <div className="graph-legend">
-        <span data-line="solid">Source-linked</span><span data-line="dashed">Inferred</span>
-        {pathEdges.size > 0 && <span data-line="path">Traced path</span>}
-      </div>}
-      {view.nodes.length > 1 && (
-        <details className="graph-trace">
-          <summary>Trace a path</summary>
-          <div className="graph-tools graph-path-controls">
-            <div className="graph-field"><label htmlFor="graph-path-start">Path start</label>
-              <select id="graph-path-start" value={start} onChange={(event) => { setStart(event.target.value); setTraced(false); }}>
-                <option value="">Choose an artifact</option>
-                {view.nodes.map((node) => <option key={node.id} value={node.id}>{artifactLabel(node)} · {node.upload_filename ?? "Source"} · {node.source_reference}</option>)}
-              </select>
-            </div>
-            <div className="graph-field"><label htmlFor="graph-path-end">Path end</label>
-              <select id="graph-path-end" value={end} onChange={(event) => { setEnd(event.target.value); setTraced(false); }}>
-                <option value="">Choose an artifact</option>
-                {view.nodes.map((node) => <option key={node.id} value={node.id}>{artifactLabel(node)} · {node.upload_filename ?? "Source"} · {node.source_reference}</option>)}
-              </select>
-            </div>
-            <button type="button" disabled={!start || !end || start === end} onClick={() => setTraced(true)}>Trace path</button>
-          </div>
-          {path === null && <p className="graph-view-status" role="status">No path in the displayed graph.</p>}
-          {path && (
-            <>
-              <p className="graph-view-status" role="status">{path.length} {path.length === 1 ? "hop" : "hops"} highlighted</p>
-              <ol className="graph-path-steps">
-                {path.map((step) => {
-                  const link = linkIndex.get(step.edgeId)!;
-                  const forward = step.from === link.source;
-                  return <li key={link.id}>
-                    <button type="button" onClick={() => inspectEdge(link.id)}>
-                      {artifactLabel(nodeIndex.get(step.from)!)} {forward ? "→" : "←"} {relationshipKinds[link.kind]} {forward ? "→" : "←"} {artifactLabel(nodeIndex.get(step.to)!)}
-                    </button>
-                  </li>;
-                })}
-              </ol>
-            </>
-          )}
-        </details>
-      )}
+      </div>
       {orderedLinks.length > 0 && (
-        <div className="case-actions graph-link-list" aria-label="Graph relationships">
-          {orderedLinks.map((link) => (
-            <button key={link.id} type="button" aria-pressed={pickedLink?.id === link.id}
-              onClick={() => inspectEdge(link.id)}>{relationshipKinds[link.kind]}</button>
-          ))}
+        <div className="graph-field graph-link-list">
+          <label htmlFor="inspect-link">Inspect a relationship</label>
+          <select id="inspect-link" value={pickedLink?.id ?? ""} onChange={(event) => inspectEdge(event.target.value)}>
+            <option value="" disabled>Choose a connection or select an arrow</option>
+            {orderedLinks.map((link) => (
+              <option key={link.id} value={link.id}>
+                {relationshipKinds[link.kind]} · {artifactLabel(nodeIndex.get(link.source)!)} → {artifactLabel(nodeIndex.get(link.target)!)}
+              </option>
+            ))}
+          </select>
         </div>
       )}
       {pickedLink && (
@@ -356,9 +404,25 @@ function GraphExplorer({ graph, investigator }: { graph: Graph; investigator: bo
         <section className="graph-inspector" aria-label="Artifact details">
           <header className="graph-inspector-heading">
             <h4>{pickedNode.title}</h4>
-            <button type="button" onClick={() => { setFocus(pickedNode.id); setDepth(1); clearPath(); }}>Focus neighborhood</button>
+            <button type="button" onClick={() => showConnections(pickedNode.id)}>Focus neighborhood</button>
           </header>
           <p>{artifactKinds[pickedNode.kind] ?? pickedNode.kind} · {pickedNode.upload_filename ? `${pickedNode.upload_filename} · ` : ""}Source {pickedNode.source_reference}</p>
+          {pickedNode.review.map((note) => <p className="review-note" key={note}>{note}</p>)}
+          {pickedNode.review_sources?.length > 0 && (
+            <details>
+              <summary>Supporting failed sign-ins ({pickedNode.review_sources.length})</summary>
+              <ul>
+                {pickedNode.review_sources.map((source) => (
+                  <li key={source.id}>
+                    <button type="button" onClick={() => showConnections(source.id)}>
+                      {formatIst(source.timestamp)} · Upload {source.upload_id.slice(0, 8)} · {source.source_reference}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          <p className="ui-help">Focus neighborhood shows the boxes within one or more arrows of this record.</p>
           <FieldList fields={{
             ...pickedNode.attributes,
             ...(pickedNode.upload_sha256 ? { upload_sha256: pickedNode.upload_sha256 } : {}),
@@ -366,22 +430,63 @@ function GraphExplorer({ graph, investigator }: { graph: Graph; investigator: bo
           }} />
         </section>
       )}
+      {view.nodes.length > 1 && (
+        <details className="graph-trace">
+          <summary>Trace a path</summary>
+          <p className="ui-help">Choose two boxes to highlight the route with the fewest arrows.</p>
+          <div className="graph-tools graph-path-controls">
+            <div className="graph-field"><label htmlFor="graph-path-start">Path start</label>
+              <select id="graph-path-start" value={start} onChange={(event) => { setStart(event.target.value); setTraced(false); }}>
+                <option value="">Choose a record</option>
+                {view.nodes.map((node) => <option key={node.id} value={node.id}>{artifactLabel(node)} · {node.upload_filename ?? "Source"} · {node.source_reference}</option>)}
+              </select>
+            </div>
+            <div className="graph-field"><label htmlFor="graph-path-end">Path end</label>
+              <select id="graph-path-end" value={end} onChange={(event) => { setEnd(event.target.value); setTraced(false); }}>
+                <option value="">Choose a record</option>
+                {view.nodes.map((node) => <option key={node.id} value={node.id}>{artifactLabel(node)} · {node.upload_filename ?? "Source"} · {node.source_reference}</option>)}
+              </select>
+            </div>
+            <button type="button" disabled={!start || !end || start === end} onClick={() => setTraced(true)}>Trace path</button>
+          </div>
+          {path === null && <p className="graph-view-status" role="status">These records are disconnected in the current view. Try resetting the graph filters.</p>}
+          {path && (
+            <>
+              <p className="graph-view-status" role="status">{path.length} {path.length === 1 ? "hop" : "hops"} highlighted</p>
+              <ol className="graph-path-steps">
+                {path.map((step) => {
+                  const link = linkIndex.get(step.edgeId)!;
+                  const forward = step.from === link.source;
+                  return <li key={link.id}>
+                    <button type="button" onClick={() => inspectEdge(link.id)}>
+                      {artifactLabel(nodeIndex.get(step.from)!)} {forward ? "→" : "←"} {relationshipKinds[link.kind]} {forward ? "→" : "←"} {artifactLabel(nodeIndex.get(step.to)!)}
+                    </button>
+                  </li>;
+                })}
+              </ol>
+            </>
+          )}
+        </details>
+      )}
     </>
   );
 }
 
-export default function GraphPanel({ caseId, token, canUpload, sessionExpired }: GraphProps) {
+export default function GraphPanel({ caseId, token, canUpload, sessionExpired, openEvidence }: GraphProps) {
   const url = `/api/cases/${caseId}/graph`;
   const headers = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
   const [graph, setGraph] = useState<Load<Graph>>({ state: "loading" });
-  const [working, setWorking] = useState<"build" | "samples">();
-  const [notice, setNotice] = useState("");
+  const [working, setWorking] = useState(false);
+  const [reveal, setReveal] = useState(false);
+  const [center, setCenter] = useState<string>();
 
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
       try {
-        const response = await request(url, { headers, signal: controller.signal });
+        const params = new URLSearchParams({ reveal: String(reveal) });
+        if (center) params.set("center", center);
+        const response = await request(`${url}?${params}`, { headers, signal: controller.signal }, 25000);
         const value: Graph = await response.json();
         if (!controller.signal.aborted) setGraph({ state: "ready", value });
       } catch (problem) {
@@ -391,43 +496,23 @@ export default function GraphPanel({ caseId, token, canUpload, sessionExpired }:
       }
     })();
     return () => controller.abort();
-  }, [url, headers, sessionExpired]);
+  }, [url, headers, sessionExpired, reveal, center]);
 
-  async function build(withSamples: boolean) {
+  async function build() {
     if (working) return;
-    setWorking(withSamples ? "samples" : "build");
+    setWorking(true);
     setGraph({ state: "loading" });
-    setNotice("");
     try {
-      if (withSamples) {
-        for (const [filename, artifact] of demoFiles) {
-          const sample = await request(`/samples/${filename}`);
-          if (sample.headers.get("Content-Type")?.includes("text/html")) {
-            throw new ApiError(502, "A synthetic sample could not be loaded.");
-          }
-          try {
-            await request(`/api/cases/${caseId}/evidence`, {
-              method: "POST",
-              headers: {
-                ...headers, "Content-Type": "application/octet-stream",
-                "X-Evidence-Name": filename, "X-Evidence-Type": artifact,
-              },
-              body: await sample.blob(),
-            }, 35000);
-          } catch (problem) {
-            if (!(problem instanceof ApiError && problem.status === 409)) throw problem;
-          }
-        }
-      }
       const response = await request(url, { method: "POST", headers }, 30000);
       const value: Graph = await response.json();
+      setReveal(false);
+      setCenter(undefined);
       setGraph({ state: "ready", value });
-      if (withSamples) setNotice("Synthetic invoice evidence is in this case.");
     } catch (problem) {
       if (problem instanceof ApiError && problem.status === 401) sessionExpired();
       else setGraph({ state: "error", message: errorMessage(problem) });
     } finally {
-      setWorking(undefined);
+      setWorking(false);
     }
   }
 
@@ -437,18 +522,30 @@ export default function GraphPanel({ caseId, token, canUpload, sessionExpired }:
     <section className="graph-panel" aria-label="Evidence Dependency Graph">
       <h3>Evidence Dependency Graph</h3>
       <div className="case-actions graph-actions">
-        <button type="button" className="case-primary" disabled={Boolean(working) || graph.state === "loading" || current?.state === "empty"}
-          onClick={() => void build(false)}>{working === "build" ? "Building…" : "Build graph"}</button>
-        {canUpload && <button type="button" disabled={Boolean(working) || graph.state === "loading"}
-          onClick={() => void build(true)}>{working === "samples" ? "Adding demo evidence…" : "Add invoice demo evidence"}</button>}
+        <button type="button" className="case-primary" disabled={working || graph.state === "loading" || current?.state === "empty"}
+          onClick={() => void build()}>{working ? "Building…" : "Build graph"}</button>
       </div>
-      {notice && <p className="account-notice" role="status">{notice}</p>}
-      {graph.state === "loading" && <p className="case-empty graph-message" role="status">{working === "samples" ? "Uploading synthetic records and building the graph…" : working ? "Building the evidence graph…" : "Loading graph…"}</p>}
+      {graph.state === "loading" && <p className="case-empty graph-message" role="status">{working ? "Building the evidence graph…" : "Loading graph…"}</p>}
       {graph.state === "error" && <p className="account-error" role="alert">{graph.message}</p>}
-      {current?.state === "empty" && <p className="case-empty graph-message">Upload evidence or add the invoice demo records to build a graph.</p>}
+      {current?.state === "empty" && <div className="case-actions graph-message">
+        <p className="ui-help">This case needs uploaded records before a graph can be built.</p>
+        {canUpload && <button type="button" onClick={openEvidence}>Go to evidence upload</button>}
+      </div>}
       {current?.state === "pending" && <p className="case-empty graph-message">Evidence is ready. Select Build graph to connect its records.</p>}
       {current?.state === "stale" && <p className="case-empty graph-message">The graph is out of date. Select Build graph to refresh it.</p>}
-      {current?.state === "ready" && <GraphExplorer graph={current} investigator={canUpload} />}
+      {current?.state === "ready" && <>
+        {canUpload && <div className="privacy-toolbar">
+          <span>{reveal ? "Sensitive graph and timeline details visible" : "Sensitive graph and timeline details hidden"}</span>
+          <button type="button" onClick={() => {
+            setGraph({ state: "loading" });
+            setReveal(!reveal);
+          }}>{reveal ? "Hide details" : "Reveal details (logged)"}</button>
+        </div>}
+        <GraphExplorer graph={current} investigator={canUpload} url={url} center={center} reveal={reveal}
+          headers={headers} sessionExpired={sessionExpired} loadCenter={(id) => {
+            setGraph({ state: "loading" }); setCenter(id);
+          }} />
+      </>}
     </section>
   );
 }

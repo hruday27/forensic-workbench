@@ -21,7 +21,11 @@ NAVY = colors.HexColor("#112840")
 BLUE = colors.HexColor("#295480")
 MUTED = colors.HexColor("#45576b")
 WIDTH = A4[0] - 92
-RELATIONSHIPS = {"saved_as": "Saved as", "executed_as": "Ran as", "opened_connection": "Opened connection"}
+RELATIONSHIPS = {
+    "saved_as": "Saved as", "executed_as": "Ran as", "opened_connection": "Opened connection",
+    "referred_download": "Referred download", "started_process": "Started process",
+    "recorded_event": "Referenced in event", "created_file": "Created file",
+}
 IST = timezone(timedelta(hours=5, minutes=30), "IST")
 
 

@@ -97,6 +97,32 @@ def test_revealing_sensitive_fields_requires_case_membership_and_investigator_ro
     assert len(masked["direct"]) == 1 and masked["direct"][0]["record"]["title"] is None
 
 
+def test_preview_disclosure_is_scoped_audited_and_rejects_stale_timeline(client, graph_case):
+    owner, url = graph_case
+    upload = upload_sample(client, owner, url, INVOICE[2])
+    outsider = investigator(client)
+    admin = administrator_login(client)
+    add_member(client, admin, url)
+    graph = client.post(url + "/graph", headers=owner).json()
+    timeline = url + "/graph/timeline?revision=" + graph["revision"]
+    for path, action in (
+        (url + "/evidence", "evidence.names"),
+        (f"{url}/evidence/{upload['id']}/records", "evidence.reveal"),
+        (url + "/graph", "graph.reveal"),
+        (timeline, "timeline.reveal"),
+    ):
+        assert "invoice" not in client.get(path, headers=owner).text
+        visible = path + ("&" if "?" in path else "?") + "reveal=true"
+        assert client.get(visible, headers=outsider).status_code == 404
+        assert client.get(visible, headers=admin).status_code == 403
+        assert "invoice" in client.get(visible, headers=owner).text
+        entries = client.get(url + "/audit?limit=2", headers=owner).json()
+        assert [(item["action"], item["outcome"]) for item in entries] == [(action, "allowed"), (action, "denied")]
+    upload_sample(client, owner, url, INVOICE[1])
+    assert client.get(timeline, headers=owner).status_code == 409
+    assert client.get(url + "/audit/verify", headers=owner).json()["intact"]
+
+
 def test_history_from_before_disclosure_migration_still_replays(client, search_case):
     owner, url = search_case
     process = upload_sample(client, owner, url, INVOICE[2])

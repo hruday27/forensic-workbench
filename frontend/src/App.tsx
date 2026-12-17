@@ -65,23 +65,21 @@ function ConnectionPage() {
   return (
     <main className="workbench">
       <header className="workbench-header">
-        <h1>{projectTitle}</h1>
+        <h1>Forensic Workbench</h1>
+        <p className="project-title">{projectTitle}</p>
         <nav className="account-entry-links" aria-label="Workbench access">
           <a className="account-link" href="/dashboard">Dashboard</a>
-          <a className="account-link" href="/account">Create an account or sign in</a>
-          <a className="account-link" href="/evidence">Evidence uploads</a>
-          <a className="account-link" href="/graph">Evidence graph</a>
-          <a className="account-link" href="/search">Investigation search</a>
+          <a className="account-link" href="/account">Create an account</a>
         </nav>
       </header>
       <section className="connection-panel" aria-labelledby="connection-heading">
-        <h2 id="connection-heading">Development connection</h2>
+        <h2 id="connection-heading">Service status</h2>
         <p className="status" data-state={connection} role="status">
           <span className="status-mark" aria-hidden="true" />
           {status[connection]}
         </p>
         {connection === "unavailable" && (
-          <p className="connection-help">Start the FastAPI server on port 8000, then check again.</p>
+          <p className="connection-help">Check that the Workbench services are running, then try again.</p>
         )}
         <button type="button" onClick={retry} disabled={connection === "checking"}>
           Check again

@@ -13,7 +13,7 @@ from typing import Any
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_RECORDS = 10_000
 MAX_FIELD_LENGTH = 2048
-SUPPORTED_SUFFIXES = {"csv", "json", "txt", "log"}
+SUPPORTED_SUFFIXES = {"csv", "tsv", "json", "jsonl", "ndjson", "txt", "log"}
 
 
 class ArtifactType(StrEnum):
@@ -37,20 +37,48 @@ class ParsedRecord:
 
 
 ALIASES = {
-    "timestamp": ("timestamp", "time", "utc_time", "event_time", "visit_time", "time_created"),
-    "host": ("host", "hostname", "computer", "device_name"),
+    "timestamp": ("timestamp", "time", "utc_time", "utctime", "event_time", "visit_time", "time_created", "timecreated"),
+    "host": ("host", "hostname", "computer", "device_name", "computername", "machinename", "pscomputername"),
     "filename": ("filename", "file_name", "target_name"),
-    "file_path": ("file_path", "path", "filepath", "target_path", "image", "executable_path"),
+    "file_path": ("file_path", "path", "filepath", "target_path", "image", "executable_path", "executablepath", "fullname", "targetfilename"),
     "sha256": ("sha256", "sha_256", "file_hash", "hash"),
     "process_id": ("process_id", "pid", "processid"),
     "parent_process_id": ("parent_process_id", "parent_pid", "ppid", "parentprocessid"),
     "process_instance_id": ("process_instance_id", "process_guid", "processguid"),
+    "parent_process_instance_id": ("parent_process_instance_id", "parent_process_guid", "parentprocessguid"),
+    "process_start": ("process_start", "processstarttime"),
+    "parent_start": ("parent_start", "parentstarttime"),
     "file_instance_id": ("file_instance_id", "file_id"),
-    "boot_id": ("boot_id", "boot_identifier"),
+    "boot_id": ("boot_id", "boot_identifier", "bootid"),
     "url": ("url", "download_url", "target_url", "visited_url"),
-    "ip_address": ("ip_address", "destination_ip", "remote_ip", "dst_ip", "ip"),
-    "port": ("port", "destination_port", "remote_port", "dst_port"),
+    "referrer": ("referrer", "referrer_url", "referer", "tab_url"),
+    "ip_address": ("ip_address", "destination_ip", "remote_ip", "dst_ip", "ip", "destinationip", "remoteaddress"),
+    "port": ("port", "destination_port", "remote_port", "dst_port", "destinationport", "remoteport"),
+    "event_id": ("event_id", "eventid"),
+    "provider": ("provider", "providername"),
+    "level": ("level", "leveldisplayname"),
+    "protocol": ("protocol",),
+    "state": ("state",),
+    "event_record_id": ("recordid", "eventrecordid", "event_record_id"),
+    "visit_id": ("visit_id",),
+    "download_id": ("download_id",),
+    "size_bytes": ("size_bytes", "sizebytes"),
+    "modified_utc": ("modified_utc", "modifiedutc"),
+    "observed_utc": ("observed_utc", "observedutc"),
     "message": ("message", "event_message"),
+}
+
+SECURITY_ALIASES = {
+    "channel": ("channel", "log_name", "logname"),
+    "source_ip": ("source_ip", "sourceip", "ipaddress"),
+    "logon_type": ("logon_type", "logontype"),
+    "target_account": ("target_account", "targetusername"),
+    "target_domain": ("target_domain", "targetdomainname"),
+    "actor_account": ("actor_account", "subjectusername"),
+    "actor_domain": ("actor_domain", "subjectdomainname"),
+    "group_sid": ("group_sid", "groupsid"),
+    "group_name": ("group_name", "groupname"),
+    "member_sid": ("member_sid", "membersid"),
 }
 
 
@@ -92,15 +120,30 @@ def load_json(text: str) -> Any:
 
 
 def source_rows(text: str, suffix: str, artifact: ArtifactType):
-    if suffix == "csv":
-        reader = csv.reader(StringIO(text, newline=""), strict=True)
+    if suffix in ("csv", "tsv"):
+        stream = StringIO(text, newline="")
+        # Windows PowerShell Export-Csv may emit a type line before its header.
+        offset = int(text.startswith("#TYPE "))
+        if offset:
+            stream.readline()
+        delimiter = "\t" if suffix == "tsv" else ","
+        if suffix == "csv":
+            header = stream.readline()
+            stream.seek(0)
+            if offset:
+                stream.readline()
+            if ";" in header and "," not in header:
+                delimiter = ";"
+            elif "\t" in header and "," not in header:
+                delimiter = "\t"
+        reader = csv.reader(stream, delimiter=delimiter, strict=True)
         try:
             raw_columns = next(reader, [])
             columns = [canonical_key(column) for column in raw_columns]
             if not columns or "" in columns or len(set(columns)) != len(columns):
                 raise EvidenceFormatError("CSV needs a header with distinct, nonempty column names.")
             while True:
-                line = reader.line_num + 1
+                line = reader.line_num + 1 + offset
                 row = next(reader, None)
                 if row is None:
                     return
@@ -140,7 +183,7 @@ def source_rows(text: str, suffix: str, artifact: ArtifactType):
                     row = load_json(value)
                 except EvidenceFormatError as exc:
                     raise EvidenceFormatError(f"Line {line}: {exc}") from None
-            elif artifact == ArtifactType.SYSTEM:
+            elif artifact == ArtifactType.SYSTEM and suffix in ("log", "txt"):
                 row = {"message": value}
             else:
                 raise EvidenceFormatError(f"Line {line} must contain one JSON object for this artifact type.")
@@ -162,8 +205,10 @@ def normalize_value(field: str, raw: Any) -> str | int:
     if isinstance(raw, bool) or not isinstance(raw, (str, int, float)):
         raise ValueError
     value = raw.strip() if isinstance(raw, str) else raw
-    if field == "timestamp":
+    if field in ("timestamp", "process_start", "parent_start", "modified_utc", "observed_utc"):
         return timestamp(value)
+    if field in ("event_id", "event_record_id", "visit_id", "download_id", "size_bytes", "logon_type") and isinstance(value, int):
+        return str(value)
     if field in ("process_id", "parent_process_id", "port"):
         if isinstance(value, float):
             raise ValueError
@@ -175,6 +220,9 @@ def normalize_value(field: str, raw: Any) -> str | int:
         raise ValueError
     if field == "ip_address":
         return str(ip_address(value))
+    if field == "source_ip":
+        address = ip_address(value)
+        return str(getattr(address, "ipv4_mapped", None) or address)
     if field == "sha256":
         if not re.fullmatch(r"[a-f0-9]{64}", value, flags=re.IGNORECASE):
             raise ValueError
@@ -182,7 +230,39 @@ def normalize_value(field: str, raw: Any) -> str | int:
     return value
 
 
-def normalize_record(reference: str, row: Any) -> ParsedRecord:
+def export_fields(indexed: dict[str, Any], artifact: ArtifactType, warnings: list[str]) -> None:
+    # UtcTime is explicitly UTC in Sysmon, even in exports without a suffix.
+    for key in ("utctime", "utc_time"):
+        value = indexed.get(key)
+        if isinstance(value, str) and re.fullmatch(r"\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(?:\.\d+)?", value.strip()):
+            indexed[key] = value.strip() + "Z"
+    if artifact == ArtifactType.FILE and indexed.get("targetfilename"):
+        # Sysmon file creation records also include the image of the writer.
+        indexed.pop("image", None)
+    if artifact == ArtifactType.NETWORK and "owningprocess" in indexed:
+        indexed.setdefault("process_id", indexed["owningprocess"])
+    if artifact == ArtifactType.SYSTEM:
+        indexed.setdefault("event_id", indexed.get("id"))
+    if artifact == ArtifactType.PROCESS and not any(k in indexed for k in ALIASES["timestamp"]):
+        indexed["timestamp"] = indexed.get("creationdate", indexed.get("starttime"))
+    hashes = indexed.get("hashes")
+    if isinstance(hashes, str):
+        values = []
+        for pair in hashes.split(","):
+            name, separator, value = pair.partition("=")
+            if separator and name.strip().lower() == "sha256":
+                values.append(value.strip().lower())
+        if values:
+            existing = [str(indexed[k]).strip().lower() for k in ALIASES["sha256"] if indexed.get(k)]
+            if len(set(values + existing)) == 1:
+                indexed["sha256"] = values[0]
+            else:
+                for key in ALIASES["sha256"]:
+                    indexed.pop(key, None)
+                warnings.append("Conflicting SHA-256 values.")
+
+
+def normalize_record(reference: str, row: Any, artifact: ArtifactType) -> ParsedRecord:
     if not isinstance(row, dict):
         raise EvidenceFormatError(f"The record at {reference} is not an object.")
     indexed: dict[str, Any] = {}
@@ -194,9 +274,15 @@ def normalize_record(reference: str, row: Any) -> ParsedRecord:
 
     attributes: dict[str, str | int] = {}
     warnings: list[str] = []
-    for field, aliases in ALIASES.items():
+    export_fields(indexed, artifact, warnings)
+    aliases_by_field = ALIASES
+    if artifact == ArtifactType.SYSTEM:
+        aliases_by_field = ALIASES | SECURITY_ALIASES
+    for field, aliases in aliases_by_field.items():
         raw_values = [indexed[alias] for alias in aliases if alias in indexed]
         values = [value for value in raw_values if value is not None and not (isinstance(value, str) and not value.strip())]
+        if field in SECURITY_ALIASES:
+            values = [value for value in values if not (isinstance(value, str) and value.strip() == "-")]
         if not values:
             continue
         try:
@@ -222,7 +308,7 @@ def parse_evidence(content: bytes, suffix: str, artifact: ArtifactType) -> list[
     for reference, row in source_rows(decode_text(content), suffix, artifact):
         if len(records) >= MAX_RECORDS:
             raise EvidenceFormatError(f"An upload can contain at most {MAX_RECORDS:,} records.")
-        records.append(normalize_record(reference, row))
+        records.append(normalize_record(reference, row, artifact))
     if not any(record.attributes for record in records):
         raise EvidenceFormatError("The file contains no supported evidence metadata.")
     return records
