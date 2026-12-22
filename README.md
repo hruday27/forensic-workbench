@@ -20,7 +20,7 @@ For a selected upload, **Verify integrity** authenticates the ciphertext, recove
 
 Each upload uses a fresh 256-bit data key and a 96-bit nonce. The case ID and upload ID authenticate the payload's context. PostgreSQL stores the AES-GCM ciphertext and tag, nonce, AES-wrapped data key, and wrapping key ID. The 256-bit wrapping keys live in configuration outside PostgreSQL. The Workbench selects the recorded wrapping key during authenticated recovery and uses the currently active wrapping key for new uploads.
 
-Original file downloads start restricted for every upload. The case-owning investigator can grant and revoke the file's download permission for investigators in that case. The API checks the login, case membership, investigator role, and file permission before recovering bytes. It verifies AES-GCM and the intake SHA-256, commits the decision and verification record, and returns a verified file as a non-cacheable attachment.
+Administrators can assign or revoke access to individual uploads, including for the case owner. Original file downloads start restricted for every upload. A case owner who can access a file controls its separate original-download permission. The API checks the login, case membership, investigator role, access to that upload and download permission before recovering bytes. It verifies AES-GCM and the intake SHA-256, commits the decision and verification record, and returns a verified file as a non-cacheable attachment.
 
 The audit trail records case changes, evidence processing and access, searches, graph builds, integrity checks, download decisions, and permission changes. Sign-ins, failed sign-ins, and account operations go to the administrator's system chain. Chain entries use HMAC-SHA-256 and reference the previous entry's hash. PostgreSQL rejects edits, deletes, and truncation on the audit table through the append-only trigger.
 
@@ -40,7 +40,7 @@ Search responses mask filenames, file paths, URLs, and network addresses and por
 | --- | --- |
 | `backend/app/main.py`, `database.py`, `models.py` | Define the FastAPI app, the PostgreSQL connection, and the identity tables. |
 | `backend/app/auth.py`, `create_admin.py` | Implement registration, login, role checks, logout, and local administrator provisioning. |
-| `frontend/src/AdminPanel.tsx` | Lists accounts and connects administrator controls and the system audit trail to FastAPI. |
+| `frontend/src/AdminPanel.tsx`, `EvidenceAssignments.tsx`, `backend/app/evidence_assignments.py` | Manage accounts and per-upload access for owners and reviewers. Record access changes in the system audit trail. |
 | `backend/app/cases.py`, `frontend/src/CaseWorkspace.tsx` | Implement case management, search, details, and the activity history. |
 | `backend/app/evidence.py`, `evidence_parsing.py`, `evidence_crypto.py`, `frontend/src/EvidencePanel.tsx` | Handle bounded evidence uploads, normalization, encrypted preservation, and the record preview. |
 | `backend/app/evidence_integrity.py`, `frontend/src/IntegrityCheck.tsx` | Verify stored originals, keep check history, and present results inside the case. |
@@ -164,6 +164,13 @@ In the provisioned Windows workspace, run the existing `Start-LocalWorkbench.ps1
 2. Register a disposable investigator in a separate browser session. In Administration, **Deactivate** that investigator, then try to sign in as the investigator. Expect denial. Back in Administration, **Activate** the account and sign in again.
 3. Open **System audit → Verify audit chain** and check for **Chain intact**. Expand an **Account status changed** row to see whether the action activated or deactivated the investigator.
 
+### Manage access to individual logs
+
+1. In **Administration → Evidence access**, select a case. Choose **Show owner’s logs** or enter another investigator’s email and select **Show logs**.
+2. Use **Revoke** or **Assign** on a file. Each change applies to that person and upload only. Owners start with access to existing and new uploads. They can edit the case and upload evidence even if all current files are revoked.
+3. Open **Evidence** in the investigator’s session. The server checks each new request. An open case refreshes when it regains focus or within about ten seconds while visible. Select **Graph → Build graph** when prompted to refresh links and flags for the permitted files.
+4. Restricted users see search history and reports for their current access version. The complete case audit and recent activity are hidden during restrictions. Restoring all owner access makes the original full-case history available again. The system audit records each access change.
+
 ## Evidence upload walkthrough
 
 See [Workstation exports and graph interpretation](WORKSTATION-EXPORTS.md) for the two generated datasets, the Windows capture command, supported schemas, limits and upload mapping.
@@ -205,7 +212,7 @@ Use a synthetic upload such as `ProcessCreation.csv` in **Phase 11 key test**.
 | Click **Restrict original downloads**, then try downloading again. | The request is denied again. | A new request uses the current permission. The case owner can revoke it for future requests. |
 | Expand **Recent original access**. | Permission changes, a verified release, and denied attempts are listed. | Each decision records the requested case and upload, the caller when authenticated, the time, and the outcome. |
 
-Original files are the complete bytes that were uploaded. Normalized records are the fields the parser extracts for browsing, searching, and constructing graph nodes. Original-file permission controls the complete file. Case membership controls access to normalized records and the graph. A case investigator can reveal masked details in Evidence or Graph. Investigation Search has separate controls for filenames, locations and network details.
+Original files are the complete bytes that were uploaded. Normalized records are the fields the parser extracts for browsing, searching, and constructing graph nodes. Case membership and file access control which records appear in Evidence, Graph, Search and Reports. An original download also requires permission to release that file. A case investigator can reveal masked details in Evidence or Graph. Investigation Search has separate controls for filenames, locations and network details.
 
 For a byte-level check, run `Get-FileHash -Algorithm SHA256 -LiteralPath <downloaded-file-path>` in PowerShell and compare the hexadecimal hash with **Upload SHA-256**. The automated tests also cover anonymous requests, another case, the administrator role, and a stored original that fails authentication after an earlier successful check.
 

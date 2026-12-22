@@ -11,6 +11,7 @@ from .audit_api import router as audit_router
 from .cases import router as case_router
 from .dashboard import router as dashboard_router
 from .evidence import router as evidence_router
+from .evidence_assignments import router as assignments_router
 from .graph import router as graph_router
 from .investigation_search import router as search_router
 from .original_access import router as original_access_router
@@ -28,6 +29,7 @@ app.include_router(admin_router)
 app.include_router(case_router)
 app.include_router(dashboard_router)
 app.include_router(evidence_router)
+app.include_router(assignments_router)
 app.include_router(graph_router)
 app.include_router(search_router)
 app.include_router(original_access_router)

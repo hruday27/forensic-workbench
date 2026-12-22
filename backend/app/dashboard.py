@@ -8,11 +8,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import case as sql_case, func, select
 
 from .auth import Authenticated
-from .cases import ActivityView, member_cases, no_store
+from .cases import ActivityView, full_member_cases, member_cases, no_store, owner_restrictions, visible_uploads
 from .database import DatabaseSession
 from .graph import case_graph_key, eligible_records, latest_verification_status, signature
 from .graph_store import GraphConfigurationError, dashboard_graph_totals
-from .models import CaseStatus, EvidenceRecord, EvidenceUpload, Investigation, InvestigationEvent, User
+from .models import CaseStatus, EvidenceRecord, EvidenceUpload, Investigation, InvestigationEvent, InvestigationMember, User
 
 
 router = APIRouter(tags=["Dashboard"], dependencies=[Depends(no_store)])
@@ -53,8 +53,13 @@ class DashboardView(BaseModel):
 
 @router.get("/api/dashboard", response_model=DashboardView)
 def dashboard(principal: Authenticated, session: DatabaseSession) -> DashboardView:
-    membership = member_cases(principal.user.id)
+    user_id = principal.user.id
+    membership = member_cases(user_id)
     visible = Investigation.id.in_(membership)
+    unrestricted = select(Investigation.id).where(
+        Investigation.id.in_(full_member_cases(user_id))
+        | ((Investigation.created_by == user_id) & ~owner_restrictions(Investigation.id)),
+    )
     case_counts = dict(session.execute(
         select(Investigation.status, func.count()).where(visible).group_by(Investigation.status),
     ).all())
@@ -64,7 +69,7 @@ def dashboard(principal: Authenticated, session: DatabaseSession) -> DashboardVi
     ).label("integrity_status")
     evidence = session.execute(
         select(integrity_status, func.count(), func.sum(EvidenceUpload.record_count))
-        .where(EvidenceUpload.investigation_id.in_(membership)).group_by(integrity_status),
+        .where(EvidenceUpload.investigation_id.in_(membership), visible_uploads(user_id)).group_by(integrity_status),
     ).all()
     recent_cases = session.scalars(
         select(Investigation).where(visible).order_by(Investigation.updated_at.desc(), Investigation.number.desc()).limit(5),
@@ -73,15 +78,19 @@ def dashboard(principal: Authenticated, session: DatabaseSession) -> DashboardVi
         select(InvestigationEvent, Investigation, User.display_name)
         .join(Investigation, Investigation.id == InvestigationEvent.investigation_id)
         .join(User, User.id == InvestigationEvent.actor_id)
-        .where(visible).order_by(InvestigationEvent.created_at.desc(), InvestigationEvent.id.desc()).limit(7),
+        .where(Investigation.id.in_(unrestricted))
+        .order_by(InvestigationEvent.created_at.desc(), InvestigationEvent.id.desc()).limit(7),
     ).all()
     eligible = session.execute(
-        eligible_records(EvidenceUpload.investigation_id, EvidenceRecord.id)
-        .where(EvidenceUpload.investigation_id.in_(membership)).order_by(EvidenceUpload.investigation_id, EvidenceRecord.id),
+        eligible_records(EvidenceUpload.investigation_id, EvidenceUpload.investigation_id.in_(unrestricted), EvidenceRecord.id)
+        .join(InvestigationMember, InvestigationMember.investigation_id == EvidenceUpload.investigation_id)
+        .where(InvestigationMember.user_id == user_id, visible_uploads(user_id))
+        .order_by(EvidenceUpload.investigation_id, EvidenceRecord.id),
     )
     revisions = [
-        {"key": case_graph_key(case_id), "revision": signature(record_id for _, record_id in records)[0]}
-        for case_id, records in groupby(eligible, key=lambda row: row[0])
+        {"key": case_graph_key(case_id, None if full_access else user_id),
+         "revision": signature(record_id for _, _, record_id in records)[0]}
+        for (case_id, full_access), records in groupby(eligible, key=lambda row: (row[0], row[1]))
     ]
     graph = GraphTotals()
     if revisions:

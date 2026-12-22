@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from .audit_chain import SYSTEM_SCOPE, verify_chain
 from .auth import Administrator, Authenticated
-from .cases import no_store, require_case
+from .cases import no_store, require_full_case
 from .database import DatabaseSession
 from .models import AuditEvent
 
@@ -53,13 +53,13 @@ def chain_check(session: Session, scope: str) -> ChainCheck:
 
 @router.get("/api/cases/{case_id}/audit", response_model=list[AuditRow])
 def case_audit(case_id: UUID, principal: Authenticated, session: DatabaseSession, limit: PageSize = 25, before: Before = None):
-    require_case(session, case_id, principal.user.id)
+    require_full_case(session, case_id, principal.user.id)
     return rows(session, str(case_id), limit, before)
 
 
 @router.get("/api/cases/{case_id}/audit/verify", response_model=ChainCheck)
 def verify_case_audit(case_id: UUID, principal: Authenticated, session: DatabaseSession):
-    require_case(session, case_id, principal.user.id)
+    require_full_case(session, case_id, principal.user.id)
     return chain_check(session, str(case_id))
 
 

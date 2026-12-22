@@ -36,6 +36,8 @@ type EvidenceProps = {
   caseId: string;
   token: string;
   canUpload: boolean;
+  canReveal: boolean;
+  assignedOnly: boolean;
   sessionExpired: () => void;
 };
 
@@ -57,7 +59,7 @@ function PageControls({
   );
 }
 
-export function EvidencePanel({ caseId, token, canUpload, sessionExpired }: EvidenceProps) {
+export function EvidencePanel({ caseId, token, canUpload, canReveal, assignedOnly, sessionExpired }: EvidenceProps) {
   const url = `/api/cases/${caseId}/evidence`;
   const headers = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
   const [uploads, setUploads] = useState<Load<Page<Upload>>>({ state: "loading" });
@@ -125,8 +127,8 @@ export function EvidencePanel({ caseId, token, canUpload, sessionExpired }: Evid
         setRevision((value) => value + 1);
       }} />}
       <section aria-labelledby="evidence-files-heading">
-        <h3 id="evidence-files-heading">Uploaded files</h3>
-        {canUpload && <div className="privacy-toolbar">
+        <h3 id="evidence-files-heading">{assignedOnly ? "Assigned files" : "Uploaded files"}</h3>
+        {canReveal && <div className="privacy-toolbar">
           <span>{reveal ? "Names and record details visible" : "Names and sensitive details hidden"}</span>
           <button type="button" onClick={() => {
             setUploads({ state: "loading" });
@@ -138,7 +140,9 @@ export function EvidencePanel({ caseId, token, canUpload, sessionExpired }: Evid
         {uploads.state === "error" && <p className="account-error" role="alert">{uploads.message}</p>}
         {uploads.state === "ready" && (
           <>
-            {!uploads.value.items.length && <p className="case-empty">Uploaded files will appear here with the number of records read from each file.</p>}
+            {!uploads.value.items.length && <p className="case-empty">{assignedOnly
+              ? "There are no assigned files on this page."
+              : "No uploaded files are available to you on this page."}</p>}
             {uploads.value.items.length > 0 && !selected &&
               <p className="ui-help">Select a file to see its records and verify the stored original.</p>}
             <ul className="case-rows">

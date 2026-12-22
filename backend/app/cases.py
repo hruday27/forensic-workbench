@@ -4,14 +4,16 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, case as sql_case, func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from .audit_chain import audit_event
 from .auth import Authenticated
 from .database import DatabaseSession
-from .models import CaseStatus, Investigation, InvestigationEvent, InvestigationMember, RoleName, User
+from .models import (
+    CaseStatus, EvidenceAssignment, EvidenceUpload, Investigation, InvestigationEvent, InvestigationMember, RoleName, User,
+)
 
 
 def no_store(response: Response) -> None:
@@ -48,6 +50,12 @@ class CaseList(BaseModel):
     total: int
 
 
+class CaseDetails(CaseView):
+    assigned_only: bool | None = None
+    owner_restricted: bool | None = None
+    access_version: int | None = None
+
+
 class ActivityView(BaseModel):
     id: UUID
     kind: Literal["created", "updated", "evidence_uploaded"]
@@ -58,16 +66,85 @@ class ActivityView(BaseModel):
     created_at: datetime
 
 
+def owned_cases(user_id: UUID):
+    return select(Investigation.id).where(Investigation.created_by == user_id)
+
+
 def member_cases(user_id: UUID):
-    return select(InvestigationMember.investigation_id).where(InvestigationMember.user_id == user_id)
+    assigned = (
+        select(EvidenceAssignment.upload_id).join(EvidenceUpload, EvidenceUpload.id == EvidenceAssignment.upload_id)
+        .where(EvidenceAssignment.user_id == user_id, EvidenceUpload.investigation_id == InvestigationMember.investigation_id)
+        .correlate(InvestigationMember).exists()
+    )
+    return select(InvestigationMember.investigation_id).where(
+        InvestigationMember.user_id == user_id,
+        or_(InvestigationMember.access_version == 0, InvestigationMember.investigation_id.in_(owned_cases(user_id)), assigned),
+    )
+
+
+def full_member_cases(user_id: UUID):
+    return select(InvestigationMember.investigation_id).where(
+        InvestigationMember.user_id == user_id, InvestigationMember.access_version == 0,
+    )
+
+
+def assigned_uploads(user_id: UUID):
+    return EvidenceUpload.id.in_(select(EvidenceAssignment.upload_id).where(EvidenceAssignment.user_id == user_id))
+
+
+def visible_uploads(user_id: UUID):
+    # Owner access is independent of both reviewer grants and the original-download switch.
+    return sql_case(
+        (EvidenceUpload.investigation_id.in_(owned_cases(user_id)), EvidenceUpload.owner_access_enabled),
+        else_=or_(EvidenceUpload.investigation_id.in_(full_member_cases(user_id)), assigned_uploads(user_id)),
+    )
+
+
+def owner_restrictions(case_id):
+    return select(EvidenceUpload.id).where(
+        EvidenceUpload.investigation_id == case_id, EvidenceUpload.owner_access_enabled.is_(False),
+    ).correlate_except(EvidenceUpload).exists()
+
+
+def case_access(session: Session, case_id: UUID, user_id: UUID) -> tuple[Investigation, int]:
+    # Hold the member row while reading evidence so an admin change and a read have a consistent order.
+    row = session.execute(
+        select(Investigation, InvestigationMember.access_version)
+        .join(InvestigationMember, InvestigationMember.investigation_id == Investigation.id)
+        .where(Investigation.id == case_id, InvestigationMember.user_id == user_id)
+        .with_for_update(read=True, of=InvestigationMember),
+    ).one_or_none()
+    if row is None:
+        raise HTTPException(404, "Case not found.")
+    investigation, version = row
+    if investigation.created_by == user_id:
+        # The unrestricted scope is reusable once every file is restored. Keep the
+        # stored counter increasing so a later restriction cannot reopen old snapshots.
+        if version and not session.scalar(select(owner_restrictions(case_id))):
+            version = 0
+        return investigation, version
+    if version and not session.scalar(select(select(EvidenceUpload.id).where(
+        EvidenceUpload.investigation_id == case_id, assigned_uploads(user_id),
+    ).exists())):
+        raise HTTPException(404, "Case not found.")
+    return investigation, version
 
 
 def require_case(session: Session, case_id: UUID, user_id: UUID) -> Investigation:
-    investigation = session.scalar(
-        select(Investigation).where(Investigation.id == case_id, Investigation.id.in_(member_cases(user_id)))
-    )
-    if investigation is None:
-        raise HTTPException(404, "Case not found.")
+    return case_access(session, case_id, user_id)[0]
+
+
+def require_full_case(session: Session, case_id: UUID, user_id: UUID) -> Investigation:
+    investigation, version = case_access(session, case_id, user_id)
+    if version:
+        raise HTTPException(403, "The case audit requires access to all logs.")
+    return investigation
+
+
+def require_case_management(session: Session, case_id: UUID, user_id: UUID) -> Investigation:
+    investigation, version = case_access(session, case_id, user_id)
+    if version and investigation.created_by != user_id:
+        raise HTTPException(403, "This case is shared with you for review of assigned files.")
     return investigation
 
 
@@ -80,13 +157,14 @@ def list_cases(
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> CaseList:
+    full_access = or_(Investigation.created_by == principal.user.id, Investigation.id.in_(full_member_cases(principal.user.id)))
     criteria = [Investigation.id.in_(member_cases(principal.user.id))]
     if status:
         criteria.append(Investigation.status == status.value)
     if search := q.strip():
         matching = [
             Investigation.title.icontains(search, autoescape=True),
-            Investigation.description.icontains(search, autoescape=True),
+            and_(full_access, Investigation.description.icontains(search, autoescape=True)),
         ]
         case_number = search.upper().removeprefix("INV-")
         if case_number.isascii() and case_number.isdigit() and len(case_number) <= 18:
@@ -94,11 +172,15 @@ def list_cases(
         criteria.append(or_(*matching))
 
     total = session.scalar(select(func.count()).select_from(Investigation).where(*criteria))
-    items = session.scalars(
-        select(Investigation).where(*criteria).order_by(Investigation.updated_at.desc(), Investigation.number.desc())
+    items = session.execute(
+        select(Investigation, full_access).where(*criteria)
+        .order_by(Investigation.updated_at.desc(), Investigation.number.desc())
         .offset(offset).limit(limit)
     )
-    return CaseList(items=[CaseView.model_validate(item) for item in items], total=total or 0)
+    return CaseList(items=[
+        CaseView.model_validate(item) if unrestricted else CaseView.model_validate(item).model_copy(update={"description": ""})
+        for item, unrestricted in items
+    ], total=total or 0)
 
 
 @router.post("", response_model=CaseView, status_code=201)
@@ -121,14 +203,20 @@ def create_case(payload: CaseFields, principal: Authenticated, session: Database
     return CaseView.model_validate(investigation)
 
 
-@router.get("/{case_id}", response_model=CaseView)
-def case_details(case_id: UUID, principal: Authenticated, session: DatabaseSession) -> CaseView:
-    return CaseView.model_validate(require_case(session, case_id, principal.user.id))
+@router.get("/{case_id}", response_model=CaseDetails, response_model_exclude_none=True)
+def case_details(case_id: UUID, principal: Authenticated, session: DatabaseSession) -> CaseDetails:
+    investigation, version = case_access(session, case_id, principal.user.id)
+    fields = CaseView.model_validate(investigation).model_dump()
+    if version and investigation.created_by == principal.user.id:
+        return CaseDetails(**fields, owner_restricted=True, access_version=version)
+    if version:
+        fields["description"] = ""
+    return CaseDetails(**fields, assigned_only=True if version else None, access_version=version or None)
 
 
 @router.put("/{case_id}", response_model=CaseView)
 def update_case(case_id: UUID, payload: CaseUpdate, principal: Authenticated, session: DatabaseSession) -> CaseView:
-    investigation = require_case(session, case_id, principal.user.id)
+    investigation = require_case_management(session, case_id, principal.user.id)
     if investigation.version != payload.version:
         raise HTTPException(409, "This case was updated. Reload it before saving again.")
 
@@ -164,7 +252,9 @@ def case_activity(
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[ActivityView]:
-    require_case(session, case_id, principal.user.id)
+    _, version = case_access(session, case_id, principal.user.id)
+    if version:
+        return []
     rows = session.execute(
         select(InvestigationEvent, User.display_name).join(User, User.id == InvestigationEvent.actor_id)
         .where(InvestigationEvent.investigation_id == case_id)

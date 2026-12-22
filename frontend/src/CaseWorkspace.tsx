@@ -48,6 +48,9 @@ type CaseItem = {
   status: CaseStatus;
   version: number;
   updated_at: string;
+  assigned_only?: boolean;
+  owner_restricted?: boolean;
+  access_version?: number;
 };
 type CasePage = { items: CaseItem[]; total: number };
 type CaseDetail = { record: CaseItem; activity: CaseActivity[] };
@@ -151,6 +154,46 @@ export function CaseWorkspace({
     })();
     return () => controller.abort();
   }, [selected, headers, revision, sessionExpired, showDashboard, showAdmin]);
+
+  const currentCase = detail.state === "ready" ? detail.value.record : undefined;
+  const limitedAccess = Boolean(currentCase?.assigned_only || currentCase?.owner_restricted);
+
+  // Clear already-rendered results if an administrator changes access in another session.
+  useEffect(() => {
+    if (!selected || currentCase?.id !== selected || showDashboard || showAdmin || editor) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let checking = false;
+    async function checkAccess() {
+      if (checking || document.hidden) return;
+      checking = true;
+      try {
+        const response = await request(`/api/cases/${selected}`, { headers, signal });
+        const updated: CaseItem = await response.json();
+        if (!signal.aborted && updated.access_version !== currentCase?.access_version) {
+          setDetail({ state: "loading" });
+          if (updated.access_version && tab === "audit") setTab("overview");
+          setRevision((value) => value + 1);
+        }
+      } catch (problem) {
+        if (signal.aborted || !(problem instanceof ApiError)) return;
+        if (problem.status === 401) sessionExpired();
+        if (problem.status === 404) {
+          setSelected(undefined);
+          setRevision((value) => value + 1);
+        }
+      } finally {
+        checking = false;
+      }
+    }
+    const timer = window.setInterval(checkAccess, 10000);
+    window.addEventListener("focus", checkAccess);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", checkAccess);
+    };
+  }, [currentCase, selected, editor, headers, sessionExpired, showDashboard, showAdmin, tab]);
 
   function openEditor(next: Editor | undefined) {
     setSaveError("");
@@ -371,6 +414,10 @@ export function CaseWorkspace({
                     <div><span className="case-ref">{detail.value.record.reference}</span><h2>{detail.value.record.title}</h2></div>
                     <Status status={detail.value.record.status} />
                   </div>
+                  {detail.value.record.assigned_only && <p className="ui-help">You’re reviewing logs assigned to you for this case.</p>}
+                  {detail.value.record.owner_restricted && <p className="ui-help" role="status">
+                    Admin has restricted some logs. You can manage this case and review the logs available to you.
+                  </p>}
                   <nav className="case-views" aria-label="Case views">
                     <button type="button" aria-pressed={tab === "overview"} onClick={() => {
                       if (tab !== "overview") setRevision((value) => value + 1);
@@ -379,23 +426,26 @@ export function CaseWorkspace({
                     <button type="button" aria-pressed={tab === "evidence"} onClick={() => setTab("evidence")}>Evidence</button>
                     <button type="button" aria-pressed={tab === "graph"} onClick={() => setTab("graph")}>Graph</button>
                     <button type="button" aria-pressed={tab === "search"} onClick={() => setTab("search")}>Search</button>
-                    <button type="button" aria-pressed={tab === "audit"} onClick={() => setTab("audit")}>Audit</button>
+                    {!limitedAccess &&
+                      <button type="button" aria-pressed={tab === "audit"} onClick={() => setTab("audit")}>Audit</button>}
                     <button type="button" aria-pressed={tab === "reports"} onClick={() => setTab("reports")}>Reports</button>
                   </nav>
                   {tab === "graph" ? (
                     <Suspense fallback={<p className="case-empty graph-message" role="status">Loading graph view…</p>}>
                       <GraphPanel key={detail.value.record.id} caseId={detail.value.record.id} token={token}
-                        canUpload={canCreate} sessionExpired={sessionExpired} openEvidence={() => setTab("evidence")} />
+                        canUpload={canCreate && !detail.value.record.assigned_only} canReveal={canCreate}
+                        sessionExpired={sessionExpired} openEvidence={() => setTab("evidence")} />
                     </Suspense>
                   ) : tab === "evidence" ? (
                     <EvidencePanel key={detail.value.record.id} caseId={detail.value.record.id} token={token}
-                      canUpload={canCreate} sessionExpired={sessionExpired} />
+                      canUpload={canCreate && !detail.value.record.assigned_only} canReveal={canCreate}
+                      assignedOnly={Boolean(detail.value.record.assigned_only)} sessionExpired={sessionExpired} />
                   ) : tab === "search" ? (
                     <Suspense fallback={<p className="case-empty" role="status">Loading search…</p>}>
                       <SearchPanel key={detail.value.record.id} caseId={detail.value.record.id} token={token}
                         canReveal={canCreate} sessionExpired={sessionExpired} showGraph={() => setTab("graph")} />
                     </Suspense>
-                  ) : tab === "audit" ? (
+                  ) : tab === "audit" && !limitedAccess ? (
                     <Suspense fallback={<p className="case-empty" role="status">Loading audit trail…</p>}>
                       <AuditPanel key={detail.value.record.id} caseId={detail.value.record.id} token={token} sessionExpired={sessionExpired} />
                     </Suspense>
@@ -406,20 +456,24 @@ export function CaseWorkspace({
                     </Suspense>
                   ) : (
                     <>
-                  {detail.value.record.description && <p className="case-description">{detail.value.record.description}</p>}
-                  <div className="case-detail-meta">
-                    <span>Updated <time dateTime={detail.value.record.updated_at}>{formatIst(detail.value.record.updated_at)}</time></span>
-                    <button type="button" onClick={() => openEditor({ kind: "edit", record: detail.value.record })}>Edit case</button>
-                  </div>
-                  <h3>Recent activity</h3>
-                  <ol className="case-activity">
-                    {detail.value.activity.map((event) => (
-                      <li key={event.id}>
-                        <strong>{caseActivityLabel(event)}</strong>
-                        <span>{event.actor} · <time dateTime={event.created_at}>{formatIst(event.created_at)}</time></span>
-                      </li>
-                    ))}
-                  </ol>
+                      {detail.value.record.description && <p className="case-description">{detail.value.record.description}</p>}
+                      {!detail.value.record.assigned_only && (
+                        <div className="case-detail-meta">
+                          <span>Updated <time dateTime={detail.value.record.updated_at}>{formatIst(detail.value.record.updated_at)}</time></span>
+                          <button type="button" onClick={() => openEditor({ kind: "edit", record: detail.value.record })}>Edit case</button>
+                        </div>
+                      )}
+                      {!limitedAccess && <>
+                        <h3>Recent activity</h3>
+                        <ol className="case-activity">
+                          {detail.value.activity.map((event) => (
+                            <li key={event.id}>
+                              <strong>{caseActivityLabel(event)}</strong>
+                              <span>{event.actor} · <time dateTime={event.created_at}>{formatIst(event.created_at)}</time></span>
+                            </li>
+                          ))}
+                        </ol>
+                      </>}
                     </>
                   )}
                 </>

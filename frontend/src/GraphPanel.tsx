@@ -52,7 +52,10 @@ type Graph = {
   nodes: Artifact[];
   links: Relationship[];
 };
-type GraphProps = { caseId: string; token: string; canUpload: boolean; sessionExpired: () => void; openEvidence: () => void };
+type GraphProps = {
+  caseId: string; token: string; canUpload: boolean; canReveal: boolean;
+  sessionExpired: () => void; openEvidence: () => void;
+};
 type Selection = { kind: "node" | "link"; id: string };
 
 const timestampFields = new Set(["timestamp", "download_time", "file_time", "process_time", "connection_time",
@@ -472,7 +475,7 @@ function GraphExplorer({ graph, investigator, center, reveal, url, headers, sess
   );
 }
 
-export default function GraphPanel({ caseId, token, canUpload, sessionExpired, openEvidence }: GraphProps) {
+export default function GraphPanel({ caseId, token, canUpload, canReveal, sessionExpired, openEvidence }: GraphProps) {
   const url = `/api/cases/${caseId}/graph`;
   const headers = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
   const [graph, setGraph] = useState<Load<Graph>>({ state: "loading" });
@@ -528,20 +531,20 @@ export default function GraphPanel({ caseId, token, canUpload, sessionExpired, o
       {graph.state === "loading" && <p className="case-empty graph-message" role="status">{working ? "Building the evidence graph…" : "Loading graph…"}</p>}
       {graph.state === "error" && <p className="account-error" role="alert">{graph.message}</p>}
       {current?.state === "empty" && <div className="case-actions graph-message">
-        <p className="ui-help">This case needs uploaded records before a graph can be built.</p>
+        <p className="ui-help">A graph can be built when records are available to you in this case.</p>
         {canUpload && <button type="button" onClick={openEvidence}>Go to evidence upload</button>}
       </div>}
       {current?.state === "pending" && <p className="case-empty graph-message">Evidence is ready. Select Build graph to connect its records.</p>}
       {current?.state === "stale" && <p className="case-empty graph-message">The graph is out of date. Select Build graph to refresh it.</p>}
       {current?.state === "ready" && <>
-        {canUpload && <div className="privacy-toolbar">
+        {canReveal && <div className="privacy-toolbar">
           <span>{reveal ? "Sensitive graph and timeline details visible" : "Sensitive graph and timeline details hidden"}</span>
           <button type="button" onClick={() => {
             setGraph({ state: "loading" });
             setReveal(!reveal);
           }}>{reveal ? "Hide details" : "Reveal details (logged)"}</button>
         </div>}
-        <GraphExplorer graph={current} investigator={canUpload} url={url} center={center} reveal={reveal}
+        <GraphExplorer graph={current} investigator={canReveal} url={url} center={center} reveal={reveal}
           headers={headers} sessionExpired={sessionExpired} loadCenter={(id) => {
             setGraph({ state: "loading" }); setCenter(id);
           }} />

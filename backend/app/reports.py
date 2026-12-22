@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from .audit_chain import audit_event
 from .auth import Authenticated, Principal
-from .cases import no_store, require_case
+from .cases import case_access, no_store, visible_uploads
 from .database import DatabaseSession
 from .graph import usable_records
 from .investigation_search import (
@@ -73,15 +73,16 @@ class ReportView(SavedReport):
     audit: list[ReportEvent]
 
 
-def owned_reports(principal: Principal, case_id: UUID):
+def owned_reports(principal: Principal, case_id: UUID, version: int):
     return select(InvestigationReport).where(
         InvestigationReport.investigation_id == case_id, InvestigationReport.actor_id == principal.user.id,
+        InvestigationReport.access_version == version,
     )
 
 
 def get_report(session: Session, principal: Principal, case_id: UUID, report_id: UUID) -> ReportView:
-    require_case(session, case_id, principal.user.id)
-    row = session.scalar(owned_reports(principal, case_id).where(InvestigationReport.id == report_id))
+    _, version = case_access(session, case_id, principal.user.id)
+    row = session.scalar(owned_reports(principal, case_id, version).where(InvestigationReport.id == report_id))
     if row is None:
         raise HTTPException(404, "Report not found.")
     return ReportView.model_validate(row.snapshot)
@@ -114,23 +115,27 @@ def integrity_snapshot(session: Session, case_id: UUID, upload_ids: set[UUID]) -
 def generate_report(
     case_id: UUID, options: ReportRequest, principal: Authenticated, session: DatabaseSession,
 ) -> ReportView:
-    case = require_case(session, case_id, principal.user.id)
-    search = session.scalar(own_history(case_id, principal.user.id).where(
+    case, version = case_access(session, case_id, principal.user.id)
+    search = session.scalar(own_history(case_id, principal.user.id, version).where(
         InvestigationQuery.id == options.search_id,
     ))
     if search is None:
         raise HTTPException(404, "Saved search not found.")
     criteria = SearchCriteria.model_validate(search.criteria).model_copy(update={"privacy": SearchPrivacy()})
-    findings = search_case_records(session, case_id, criteria)
+    findings = search_case_records(session, case_id, criteria, principal.user.id if version else None)
     uploads = {match.record.upload_id for match in [*findings.direct, *findings.connected]}
     integrity = integrity_snapshot(session, case_id, uploads)
-    access_decisions = session.scalars(
-        select(EvidenceAccessEvent).where(EvidenceAccessEvent.case_id == case_id, EvidenceAccessEvent.upload_id.in_(uploads))
-        .order_by(EvidenceAccessEvent.created_at.desc(), EvidenceAccessEvent.id.desc()).limit(12),
-    ).all() if uploads else []
+    access_events = select(EvidenceAccessEvent).where(
+        EvidenceAccessEvent.case_id == case_id, EvidenceAccessEvent.upload_id.in_(uploads),
+    )
+    if version:
+        access_events = access_events.where(EvidenceAccessEvent.actor_id == principal.user.id)
+    access_decisions = session.scalars(access_events.order_by(
+        EvidenceAccessEvent.created_at.desc(), EvidenceAccessEvent.id.desc(),
+    ).limit(12)).all() if uploads else []
     audit = session.scalars(select(AuditEvent).where(
         AuditEvent.scope == str(case_id), or_(AuditEvent.evidence_id.is_(None), AuditEvent.evidence_id.in_(uploads)),
-    ).order_by(AuditEvent.sequence.desc()).limit(15)).all()
+    ).order_by(AuditEvent.sequence.desc()).limit(15)).all() if not version else []
     view = ReportView(
         id=uuid4(), created_at=datetime.now(UTC),
         case=ReportCase(id=case.id, reference=case.reference, title=case.title, status=case.status,
@@ -144,7 +149,7 @@ def generate_report(
     )
     session.add(InvestigationReport(
         id=view.id, investigation_id=case_id, actor_id=principal.user.id,
-        created_at=view.created_at, snapshot=view.model_dump(mode="json"),
+        created_at=view.created_at, snapshot=view.model_dump(mode="json"), access_version=version,
     ))
     audit_event(session, "report.generate", "allowed", "protected_snapshot", actor_id=principal.user.id, case_id=case_id)
     session.commit()
@@ -156,8 +161,8 @@ def list_reports(
     case_id: UUID, principal: Authenticated, session: DatabaseSession,
     limit: Annotated[int, Query(ge=1, le=30)] = 15,
 ):
-    require_case(session, case_id, principal.user.id)
-    return session.scalars(owned_reports(principal, case_id).order_by(
+    _, version = case_access(session, case_id, principal.user.id)
+    return session.scalars(owned_reports(principal, case_id, version).order_by(
         InvestigationReport.created_at.desc(), InvestigationReport.id.desc(),
     ).limit(limit)).all()
 
@@ -174,7 +179,9 @@ def require_current_evidence(
 ) -> None:
     records = {row.record.id for row in [*report.findings.direct, *report.findings.connected]}
     if records:
-        eligible = set(session.scalars(usable_records(case_id, EvidenceRecord.id).where(EvidenceRecord.id.in_(records))))
+        eligible = set(session.scalars(usable_records(case_id, EvidenceRecord.id).where(
+            EvidenceRecord.id.in_(records), visible_uploads(principal.user.id),
+        )))
         if eligible != records:
             audit_event(session, action, "denied", "evidence_changed", actor_id=principal.user.id, case_id=case_id)
             session.commit()

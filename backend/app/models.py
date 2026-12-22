@@ -99,6 +99,7 @@ class InvestigationMember(Base):
     user_id: Mapped[UUID] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True,
     )
+    access_version: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
 class InvestigationEvent(Base):
@@ -136,7 +137,15 @@ class EvidenceUpload(Base):
     record_count: Mapped[int]
     warning_count: Mapped[int]
     original_access_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    owner_access_enabled: Mapped[bool] = mapped_column(Boolean, server_default=true())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class EvidenceAssignment(Base):
+    __tablename__ = "evidence_assignments"
+
+    upload_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("evidence_uploads.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
 
 
 class EvidencePayload(Base):
@@ -235,6 +244,7 @@ class InvestigationReport(Base):
     actor_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     snapshot: Mapped[dict] = mapped_column(JSONB)
+    access_version: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
 class InvestigationQuery(Base):
@@ -250,4 +260,5 @@ class InvestigationQuery(Base):
     direct_count: Mapped[int]
     connected_count: Mapped[int]
     disclosure: Mapped[dict | None] = mapped_column(JSONB)
+    access_version: Mapped[int] = mapped_column(default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

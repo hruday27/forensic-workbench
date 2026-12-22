@@ -89,7 +89,7 @@ def authenticated_target(
         principal = authenticated_principal(session, credentials)
         actor_id = principal.user.id
         case = require_case(session, case_id, actor_id)
-        upload = scoped_upload(session, case_id, upload_id, lock=True)
+        upload = scoped_upload(session, case_id, upload_id, actor_id, lock=True)
     except HTTPException as error:
         if error.status_code in (401, 404):
             reason = "authentication_required" if error.status_code == 401 else "target_not_accessible"
@@ -103,7 +103,7 @@ def authenticated_target(
 @router.get("/original-access", response_model=OriginalAccessView)
 def read_access(case_id: UUID, upload_id: UUID, principal: Authenticated, session: DatabaseSession) -> OriginalAccessView:
     case = require_case(session, case_id, principal.user.id)
-    upload = scoped_upload(session, case_id, upload_id, lock=False)
+    upload = scoped_upload(session, case_id, upload_id, principal.user.id, lock=False)
     return access_view(session, case, upload, principal)
 
 

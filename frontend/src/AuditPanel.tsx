@@ -17,6 +17,7 @@ const actionNames: Record<string, string> = {
   "auth.login": "Sign-in attempt", "auth.logout": "Signed out",
   "case.create": "Case created", "case.update": "Case updated", "evidence.upload": "Evidence uploaded and processed",
   "evidence.preview": "Evidence preview", "evidence.integrity": "Integrity verification", "graph.build": "Graph build",
+  "evidence.assign": "Log access assigned", "evidence.revoke": "Log access revoked",
   "search.run": "Investigation search", "original.download": "Original download", "original.permission_change": "Original permission change",
   "report.generate": "Report generated", "report.export": "Report export", "report.view": "Report access",
 };
@@ -109,7 +110,8 @@ export default function AuditPanel({ caseId, token, sessionExpired }: Props) {
                   </summary>
                   <dl className="graph-fields search-record-body">
                     <div><dt>Entry</dt><dd>{entry.sequence}</dd></div>
-                    <div><dt>Reason</dt><dd>{entry.reason.replaceAll("_", " ")}</dd></div>
+                    <div><dt>{entry.action === "evidence.assign" || entry.action === "evidence.revoke" ? "Investigator ID" : "Reason"}</dt>
+                      <dd>{entry.reason.replaceAll("_", " ")}</dd></div>
                     {entry.actor_id && <div><dt>Account ID</dt><dd><code>{entry.actor_id}</code></dd></div>}
                     {entry.evidence_id && <div><dt>Upload ID</dt><dd><code>{entry.evidence_id}</code></dd></div>}
                     <div><dt>Entry hash</dt><dd><code>{entry.entry_hash}</code></dd></div>

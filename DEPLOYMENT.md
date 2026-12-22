@@ -43,7 +43,7 @@ docker compose exec backend python -m app.evidence_keys rotate
 docker compose down
 ```
 
-The first command displays `0010_investigation_reports (head)`. The second creates the administrator you choose and asks for its password. The third rotates the key used to wrap newly uploaded originals and prints its identifier. Keep earlier keys for the evidence they protect. `docker compose down` stops the containers and preserves the PostgreSQL, Neo4j, and evidence key volumes. Keep protected backups of those volumes and `.env`. [Docker volumes](https://docs.docker.com/engine/storage/volumes/)
+The first command displays `0012_owner_evidence_access (head)`. The second creates the administrator you choose and asks for its password. The third rotates the key used to wrap newly uploaded originals and prints its identifier. Keep earlier keys for the evidence they protect. `docker compose down` stops the containers and preserves the PostgreSQL, Neo4j, and evidence key volumes. Keep protected backups of those volumes and `.env`. [Docker volumes](https://docs.docker.com/engine/storage/volumes/)
 
 ## Prepare a private GitHub repository
 

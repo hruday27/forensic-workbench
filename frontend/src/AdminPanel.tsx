@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, errorMessage, request, type Load } from "./api";
 import AuditPanel from "./AuditPanel";
+import EvidenceAssignments from "./EvidenceAssignments";
 import { roleNames, type AccountRole } from "./project";
 
 type Props = { token: string; sessionExpired: () => void };
@@ -104,14 +105,15 @@ function Accounts({ token, sessionExpired }: Props) {
 }
 
 export default function AdminPanel(props: Props) {
-  const [showAudit, setShowAudit] = useState(false);
+  const [tab, setTab] = useState<"accounts" | "assignments" | "audit">("accounts");
   return (
     <div className="case-panel">
       <nav className="case-views" aria-label="Administration views">
-        <button type="button" aria-pressed={!showAudit} onClick={() => setShowAudit(false)}>Accounts</button>
-        <button type="button" aria-pressed={showAudit} onClick={() => setShowAudit(true)}>System audit</button>
+        <button type="button" aria-pressed={tab === "accounts"} onClick={() => setTab("accounts")}>Accounts</button>
+        <button type="button" aria-pressed={tab === "assignments"} onClick={() => setTab("assignments")}>Evidence access</button>
+        <button type="button" aria-pressed={tab === "audit"} onClick={() => setTab("audit")}>System audit</button>
       </nav>
-      {showAudit ? <AuditPanel {...props} /> : <Accounts {...props} />}
+      {tab === "audit" ? <AuditPanel {...props} /> : tab === "assignments" ? <EvidenceAssignments {...props} /> : <Accounts {...props} />}
     </div>
   );
 }

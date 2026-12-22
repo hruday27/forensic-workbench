@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from .audit_chain import audit_event
 from .auth import Authenticated
-from .cases import no_store, require_case
+from .cases import case_access, no_store, visible_uploads
 from .database import DatabaseSession, database_url
 from .graph_rules import RelationshipKind, RULE_VERSION, Artifact, related
 from .graph_store import GraphConfigurationError, build_graph, graph_preview, graph_timeline
@@ -98,10 +98,9 @@ def eligible_records(*columns):
     )
 
 
-def usable_records(case_id: UUID, *columns):
-    return (
-        eligible_records(*columns).where(EvidenceUpload.investigation_id == case_id).order_by(EvidenceRecord.id)
-    )
+def usable_records(case_id: UUID, *columns, assignee: UUID | None = None):
+    query = eligible_records(*columns).where(EvidenceUpload.investigation_id == case_id).order_by(EvidenceRecord.id)
+    return query.where(visible_uploads(assignee)) if assignee is not None else query
 
 
 def signature(ids: Iterable[UUID]) -> tuple[str, int]:
@@ -113,16 +112,18 @@ def signature(ids: Iterable[UUID]) -> tuple[str, int]:
     return digest.hexdigest(), count
 
 
-def case_graph_key(case_id: UUID) -> str:
-    return f"{database_url().database}/{case_id}"
+def case_graph_key(case_id: UUID, assignee: UUID | None = None) -> str:
+    key = f"{database_url().database}/{case_id}"
+    return f"{key}/assigned/{assignee}" if assignee is not None else key
 
 
-def read_graph(session: Session, case_id: UUID, center: UUID | None = None) -> GraphView:
-    revision, count = signature(session.scalars(usable_records(case_id, EvidenceRecord.id)))
+def read_graph(session: Session, case_id: UUID, center: UUID | None = None, *, assignee: UUID | None = None) -> GraphView:
+    ids = usable_records(case_id, EvidenceRecord.id, assignee=assignee)
+    revision, count = signature(session.scalars(ids))
     if not count:
         return GraphView(state="empty")
-    data = graph_preview(case_graph_key(case_id), revision, str(center) if center else None)
-    current_revision, current_count = signature(session.scalars(usable_records(case_id, EvidenceRecord.id)))
+    data = graph_preview(case_graph_key(case_id, assignee), revision, str(center) if center else None)
+    current_revision, current_count = signature(session.scalars(ids))
     if revision != current_revision:
         return GraphView(state="stale" if current_count else "empty", node_count=current_count)
     if data["state"] != "ready":
@@ -143,9 +144,10 @@ def read_graph(session: Session, case_id: UUID, center: UUID | None = None) -> G
 @router.get("", response_model=GraphView)
 def case_graph(case_id: UUID, principal: Authenticated, session: DatabaseSession,
                reveal: bool = False, center: UUID | None = None) -> GraphView:
-    require_case(session, case_id, principal.user.id)
+    _, version = case_access(session, case_id, principal.user.id)
+    assignee = principal.user.id if version else None
     try:
-        result = read_graph(session, case_id, center)
+        result = read_graph(session, case_id, center, assignee=assignee)
         if reveal and result.state == "ready":
             authorize_disclosure(session, principal, case_id, "graph.reveal")
         else:
@@ -161,12 +163,13 @@ def timeline(
     kind: ArtifactType | None = None, flagged: bool = False, reveal: bool = False,
     offset: int = Query(0, ge=0), limit: int = Query(25, ge=1, le=100),
 ) -> TimelinePage:
-    require_case(session, case_id, principal.user.id)
+    _, version = case_access(session, case_id, principal.user.id)
+    assignee = principal.user.id if version else None
     try:
-        page = graph_timeline(case_graph_key(case_id), revision, kind, flagged, offset, limit)
+        page = graph_timeline(case_graph_key(case_id, assignee), revision, kind, flagged, offset, limit)
     except (DriverError, Neo4jError, GraphConfigurationError):
         raise HTTPException(503, "The Neo4j graph store is unavailable.") from None
-    current, _ = signature(session.scalars(usable_records(case_id, EvidenceRecord.id)))
+    current, _ = signature(session.scalars(usable_records(case_id, EvidenceRecord.id, assignee=assignee)))
     if page is None or current != revision:
         raise HTTPException(409, "The evidence changed. Rebuild the graph to refresh the timeline.")
     result = TimelinePage.model_validate(page)
@@ -180,10 +183,11 @@ def timeline(
 
 @router.post("", response_model=GraphView)
 def rebuild_case_graph(case_id: UUID, principal: Authenticated, session: DatabaseSession) -> GraphView:
-    require_case(session, case_id, principal.user.id)
+    _, version = case_access(session, case_id, principal.user.id)
+    assignee = principal.user.id if version else None
     # This lock orders graph builds for the same case across API workers.
     session.scalar(select(Investigation.id).where(Investigation.id == case_id).with_for_update(key_share=True))
-    records = session.execute(usable_records(case_id, EvidenceRecord, EvidenceUpload.artifact_type)).all()
+    records = session.execute(usable_records(case_id, EvidenceRecord, EvidenceUpload.artifact_type, assignee=assignee)).all()
     revision, count = signature(record.id for record, _ in records)
     if not count:
         return GraphView(state="empty")
@@ -192,8 +196,8 @@ def rebuild_case_graph(case_id: UUID, principal: Authenticated, session: Databas
         for record, kind in records
     ]
     try:
-        build_graph(case_graph_key(case_id), revision, artifacts, related(artifacts))
-        result = read_graph(session, case_id)
+        build_graph(case_graph_key(case_id, assignee), revision, artifacts, related(artifacts))
+        result = read_graph(session, case_id, assignee=assignee)
         result.mask()
         audit_event(session, "graph.build", "allowed", result.state, actor_id=principal.user.id, case_id=case_id)
         session.commit()

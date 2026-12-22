@@ -16,7 +16,7 @@ from starlette.requests import ClientDisconnect
 
 from .audit_chain import audit_event
 from .auth import Authenticated
-from .cases import no_store, require_case
+from .cases import no_store, require_case, require_case_management, visible_uploads
 from .database import DatabaseSession
 from .evidence_crypto import seal_evidence
 from .evidence_integrity import OriginalRecovery, Reason, Status, recover_original
@@ -88,11 +88,13 @@ def require_upload(
     session: Session, case_id: UUID, upload_id: UUID, user_id: UUID, *, lock_for_check: bool = False,
 ) -> EvidenceUpload:
     require_case(session, case_id, user_id)
-    return scoped_upload(session, case_id, upload_id, lock=lock_for_check)
+    return scoped_upload(session, case_id, upload_id, user_id, lock=lock_for_check)
 
 
-def scoped_upload(session: Session, case_id: UUID, upload_id: UUID, *, lock: bool) -> EvidenceUpload:
-    query = select(EvidenceUpload).where(EvidenceUpload.id == upload_id, EvidenceUpload.investigation_id == case_id)
+def scoped_upload(session: Session, case_id: UUID, upload_id: UUID, user_id: UUID, *, lock: bool) -> EvidenceUpload:
+    query = select(EvidenceUpload).where(
+        EvidenceUpload.id == upload_id, EvidenceUpload.investigation_id == case_id, visible_uploads(user_id),
+    )
     if lock:
         query = query.with_for_update(key_share=True)
     upload = session.scalar(query)
@@ -148,7 +150,7 @@ def persist_upload(
     session: Session, case_id: UUID, user_id: UUID, filename: str, suffix: str,
     artifact: ArtifactType, key: WrappingKey, content: bytes,
 ) -> UploadView:
-    require_case(session, case_id, user_id)
+    require_case_management(session, case_id, user_id)
     digest = sha256(content).hexdigest()
     if session.scalar(select(EvidenceUpload.id).where(
         EvidenceUpload.investigation_id == case_id,
@@ -214,7 +216,7 @@ async def upload_evidence(
     user_id = principal.user.id
     if not any(role.name == RoleName.INVESTIGATOR for role in principal.user.roles):
         raise HTTPException(403, "Investigator access is required to upload evidence.")
-    await run_in_threadpool(require_case, session, case_id, user_id)
+    await run_in_threadpool(require_case_management, session, case_id, user_id)
     await run_in_threadpool(session.rollback)
     name, suffix = upload_name(filename)
     try:
@@ -233,10 +235,10 @@ def list_uploads(
     reveal: bool = False,
 ) -> UploadPage:
     require_case(session, case_id, principal.user.id)
-    selected = EvidenceUpload.investigation_id == case_id
-    total = session.scalar(select(func.count()).select_from(EvidenceUpload).where(selected)) or 0
+    selected = (EvidenceUpload.investigation_id == case_id, visible_uploads(principal.user.id))
+    total = session.scalar(select(func.count()).select_from(EvidenceUpload).where(*selected)) or 0
     rows = session.scalars(
-        select(EvidenceUpload).where(selected).order_by(EvidenceUpload.created_at.desc(), EvidenceUpload.id.desc())
+        select(EvidenceUpload).where(*selected).order_by(EvidenceUpload.created_at.desc(), EvidenceUpload.id.desc())
         .offset(offset).limit(limit)
     )
     page = UploadPage(items=[UploadView.model_validate(row) for row in rows], total=total)

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from .audit_chain import audit_event
 from .auth import Authenticated, Principal
-from .cases import no_store, require_case
+from .cases import case_access, no_store
 from .database import DatabaseSession
 from .evidence_parsing import ArtifactType, MAX_FIELD_LENGTH, normalize_value
 from .graph import case_graph_key, signature, usable_records
@@ -188,8 +188,8 @@ def display_criteria(criteria: SearchCriteria) -> DisplayCriteria:
     )
 
 
-def case_records(case_id: UUID):
-    return usable_records(case_id, EvidenceRecord, EvidenceUpload.filename, EvidenceUpload.artifact_type)
+def case_records(case_id: UUID, assignee: UUID | None):
+    return usable_records(case_id, EvidenceRecord, EvidenceUpload.filename, EvidenceUpload.artifact_type, assignee=assignee)
 
 
 def record_summary(record: EvidenceRecord, filename: str, kind: str, privacy: SearchPrivacy) -> SearchRecord:
@@ -224,8 +224,8 @@ def matched_condition(record: EvidenceRecord, condition: SearchCondition, privac
     )
 
 
-def direct_search(session: Session, case_id: UUID, criteria: SearchCriteria) -> SearchResults:
-    query = case_records(case_id).order_by(None)
+def direct_search(session: Session, case_id: UUID, criteria: SearchCriteria, assignee: UUID | None) -> SearchResults:
+    query = case_records(case_id, assignee).order_by(None)
     event_time = cast(EvidenceRecord.attributes["timestamp"].astext, DateTime(timezone=True))
     partial_exact_scores = []
     for condition in criteria.conditions:
@@ -266,28 +266,30 @@ def direct_search(session: Session, case_id: UUID, criteria: SearchCriteria) -> 
     )
 
 
-def search_case_records(session: Session, case_id: UUID, criteria: SearchCriteria) -> SearchResults:
-    ids_query = usable_records(case_id, EvidenceRecord.id)
+def search_case_records(
+    session: Session, case_id: UUID, criteria: SearchCriteria, assignee: UUID | None,
+) -> SearchResults:
+    ids_query = usable_records(case_id, EvidenceRecord.id, assignee=assignee)
     revision = signature(session.scalars(ids_query))[0] if criteria.depth else None
-    result = direct_search(session, case_id, criteria)
+    result = direct_search(session, case_id, criteria, assignee)
     if revision is None or not result.direct:
         return result
     summaries = {str(match.record.id): match.record for match in result.direct}
     try:
         result.graph_state, paths, result.connected_limited = graph_paths(
-            case_graph_key(case_id), revision, list(summaries), criteria.depth, RESULT_LIMIT,
+            case_graph_key(case_id, assignee), revision, list(summaries), criteria.depth, RESULT_LIMIT,
         )
     except (DriverError, Neo4jError, GraphConfigurationError):
         result.graph_state = "unavailable"
         return result
 
     if paths:
-        for record, filename, kind in session.execute(case_records(case_id).where(
+        for record, filename, kind in session.execute(case_records(case_id, assignee).where(
             EvidenceRecord.id.in_([UUID(record_id) for record_id in paths]),
         )):
             summaries[str(record.id)] = record_summary(record, filename, kind, criteria.privacy)
     if signature(session.scalars(ids_query))[0] != revision:
-        result = direct_search(session, case_id, criteria)
+        result = direct_search(session, case_id, criteria, assignee)
         result.graph_state = "stale"
         return result
     if not paths.keys() <= summaries.keys():
@@ -312,19 +314,22 @@ def search_case_records(session: Session, case_id: UUID, criteria: SearchCriteri
     return result
 
 
-def search_and_log(session: Session, case_id: UUID, principal: Principal, criteria: SearchCriteria) -> SearchResponse:
+def search_and_log(
+    session: Session, case_id: UUID, principal: Principal, criteria: SearchCriteria, version: int,
+) -> SearchResponse:
     if any(criteria.privacy.model_dump().values()) and not any(
         role.name == RoleName.INVESTIGATOR for role in principal.user.roles
     ):
         audit_event(session, "search.run", "denied", "investigator_required", actor_id=principal.user.id, case_id=case_id)
         session.commit()
         raise HTTPException(403, "Only case investigators can reveal sensitive search fields.")
-    results = search_case_records(session, case_id, criteria)
+    assignee = principal.user.id if version else None
+    results = search_case_records(session, case_id, criteria, assignee)
     records = [row.record for row in [*results.direct, *results.connected]]
     outside = None
     complete_graph = not criteria.depth or not results.direct or results.graph_state == "ready"
     if complete_graph and not results.direct_limited and not results.connected_limited:
-        unselected = usable_records(case_id, EvidenceRecord.id).order_by(None).where(
+        unselected = usable_records(case_id, EvidenceRecord.id, assignee=assignee).order_by(None).where(
             EvidenceRecord.id.not_in([record.id for record in records]),
         )
         outside = session.scalar(select(func.count()).select_from(unselected.subquery()))
@@ -346,6 +351,7 @@ def search_and_log(session: Session, case_id: UUID, principal: Principal, criter
     session.add(InvestigationQuery(
         investigation_id=case_id, actor_id=principal.user.id, criteria=criteria.model_dump(mode="json"),
         direct_count=len(results.direct), connected_count=len(results.connected),
+        access_version=version,
         disclosure={
             **disclosure.model_dump(mode="json"),
             "direct_ids": [str(row.record.id) for row in results.direct],
@@ -360,22 +366,23 @@ def search_and_log(session: Session, case_id: UUID, principal: Principal, criter
     )
 
 
-def own_history(case_id: UUID, actor_id: UUID):
+def own_history(case_id: UUID, actor_id: UUID, version: int):
     return select(InvestigationQuery).where(
         InvestigationQuery.investigation_id == case_id, InvestigationQuery.actor_id == actor_id,
+        InvestigationQuery.access_version == version,
     )
 
 
 @router.post("", response_model=SearchResponse)
 def run_search(case_id: UUID, criteria: SearchCriteria, principal: Authenticated, session: DatabaseSession) -> SearchResponse:
-    require_case(session, case_id, principal.user.id)
-    return search_and_log(session, case_id, principal, criteria)
+    _, version = case_access(session, case_id, principal.user.id)
+    return search_and_log(session, case_id, principal, criteria, version)
 
 
 @router.get("/history", response_model=list[HistoryEntry])
 def search_history(case_id: UUID, principal: Authenticated, session: DatabaseSession):
-    require_case(session, case_id, principal.user.id)
-    entries = session.scalars(own_history(case_id, principal.user.id).order_by(
+    _, version = case_access(session, case_id, principal.user.id)
+    entries = session.scalars(own_history(case_id, principal.user.id, version).order_by(
         InvestigationQuery.created_at.desc(), InvestigationQuery.id.desc(),
     ).limit(HISTORY_LIMIT))
     return [
@@ -392,9 +399,9 @@ def search_history(case_id: UUID, principal: Authenticated, session: DatabaseSes
 def rerun_search(
     case_id: UUID, query_id: UUID, privacy: SearchPrivacy, principal: Authenticated, session: DatabaseSession,
 ) -> SearchResponse:
-    require_case(session, case_id, principal.user.id)
-    entry = session.scalar(own_history(case_id, principal.user.id).where(InvestigationQuery.id == query_id))
+    _, version = case_access(session, case_id, principal.user.id)
+    entry = session.scalar(own_history(case_id, principal.user.id, version).where(InvestigationQuery.id == query_id))
     if entry is None:
         raise HTTPException(404, "Saved search not found.")
     criteria = SearchCriteria.model_validate(entry.criteria).model_copy(update={"privacy": privacy})
-    return search_and_log(session, case_id, principal, criteria)
+    return search_and_log(session, case_id, principal, criteria, version)
