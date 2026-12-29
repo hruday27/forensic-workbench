@@ -215,7 +215,7 @@ function GraphExplorer({ graph, investigator, center, reveal, url, headers, sess
   useEffect(() => {
     if (center) canvasAnchor.current?.scrollIntoView({ block: "nearest" });
   }, [center]);
-  const [depth, setDepth] = useState(1);
+  const [depth, setDepth] = useState(0);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [traced, setTraced] = useState(false);
@@ -268,7 +268,7 @@ function GraphExplorer({ graph, investigator, center, reveal, url, headers, sess
     setRelationshipType("");
     setQuery("");
     setFocus(undefined);
-    setDepth(1);
+    setDepth(0);
     setSelected(undefined);
     clearPath();
     setViewReset((value) => value + 1);
@@ -359,6 +359,7 @@ function GraphExplorer({ graph, investigator, center, reveal, url, headers, sess
           <span>Neighborhood of {nodeIndex.get(focus)?.title}</span>
           <div className="graph-field"><label htmlFor="graph-depth">Neighborhood depth</label>
             <select id="graph-depth" value={depth} onChange={(event) => { setDepth(Number(event.target.value)); clearPath(); }}>
+              <option value={0}>0 hops (selected record only)</option>
               {[1, 2, 3].map((hops) => <option key={hops} value={hops}>{hops} {hops === 1 ? "hop" : "hops"}</option>)}
             </select>
           </div>
